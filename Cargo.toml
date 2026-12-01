@@ -76,3 +76,6 @@ harness = false
 name = "year_2025_day_12"
 harness = false
 
+[[bench]]
+name = "year_2026_day_01"
+harness = false
