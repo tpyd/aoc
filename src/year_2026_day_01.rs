@@ -3,22 +3,24 @@ use std::collections::HashMap;
 pub fn run(input: &str) -> (u32, u32) {
     let mut hashmap: HashMap<u32, u32> = HashMap::new();
 
-    for line in input.lines() {
-        let num = line.parse::<u32>().unwrap();
+    let nums = input
+        .lines()
+        .map(|num| num
+            .parse::<u32>()
+            .unwrap());
 
-        if hashmap.contains_key(&num) {
-            let value = hashmap.get_mut(&num).unwrap();
-            *value += 1;
-        } else {
-            hashmap.insert(num, 1);
-        }
+    for num in nums {
+        hashmap
+            .entry(num)
+            .and_modify(|counter| *counter += 1)
+            .or_insert(1);
     }
 
     let mut vec = Vec::from_iter(hashmap.iter());
-    vec.sort_unstable_by(|a, b| b.1.cmp(a.1));
+    vec.sort_unstable_by(|a, b| a.1.cmp(b.1));
 
-    let part1 = vec.iter().take(3).map(|x| x.0).product();
-    let part2 = vec.iter().rev().take(3).map(|x| x.0).product();
+    let part1 = vec.iter().rev().take(3).map(|x| x.0).product();
+    let part2 = vec.iter().take(3).map(|x| x.0).product();
 
     (part1, part2)
 }
