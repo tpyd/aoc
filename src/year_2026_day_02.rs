@@ -1,18 +1,14 @@
-fn calculate(waypoints: &str) -> i32 {
+fn calculate(waypoints: &Vec<char>) -> i32 {
     let sequence = "roygbv";
-    let mut pos = sequence.find("r").unwrap();
+    let mut pos = sequence.find("r").unwrap() as i32;
     let mut sum = 0;
 
-    for waypoint in waypoints.chars() {
-        let val = sequence.find(waypoint).unwrap();
-        let mut d = val as i32 - pos as i32; 
+    for waypoint in waypoints {
+        let val = sequence.find(*waypoint).unwrap() as i32;
+        let mut d = val - pos; 
 
-        if d == 0 {
+        if d <= 0 {
             d += 6;
-        }
-
-        if d < 0 {
-            d = 6 + d;
         }
 
         sum += d;
@@ -22,85 +18,15 @@ fn calculate(waypoints: &str) -> i32 {
     sum
 }
 
-pub fn run(input: &str) -> (u32, u32) {
-    let sequence = "roygbv";
-    let mut pos = sequence.find("r").unwrap();
-    let mut sum = 0;
+pub fn run(input: &str) -> (i32, i32) {
+    let mut waypoints = input.trim_end().chars().collect();
+    let part1 = calculate(&waypoints);
 
-    for waypoint in input.trim_end().chars() {
-        let val = sequence.find(waypoint).unwrap();
-        let mut d = val as i32 - pos as i32; 
+    let sort_order = "rvbgyo";
+    waypoints.sort_unstable_by(|a, b| sort_order.find(*a).unwrap().cmp(&sort_order.find(*b).unwrap()));
+    let part2 = calculate(&waypoints);
 
-        if d == 0 {
-            d += 6;
-        }
-
-        if d < 0 {
-            d = 6 + d;
-        }
-
-        sum += d;
-        pos = val;
-    }
-
-    // Part 2
-    let sortlist = "rvbgyo";
-    let mut pos = sequence.find("r").unwrap();
-    let mut vec = input.trim_end().chars().collect::<Vec<char>>();
-    vec.sort_unstable_by(|a, b| sortlist.find(*a).unwrap().cmp(&sortlist.find(*b).unwrap()));
-    let waypoints = vec.iter().collect::<String>();
-
-    let part2 = calculate(&waypoints) as u32;
-    // let mut hashmap = HashMap::new();
-    // for waypoint in input.trim_end().chars() {
-    //     hashmap.entry(waypoint).and_modify(|counter| *counter += 1).or_insert(1);
-    // }
-    //
-    // let r = hashmap.get(&'r');
-    // let o = hashmap.get(&'o');
-    // let y = hashmap.get(&'y');
-    // let g = hashmap.get(&'g');
-    // let b = hashmap.get(&'b');
-    // let v = hashmap.get(&'v');
-    //
-    // let mut part2 = 0;
-    // if let Some(num) = r {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-    //
-    // if let Some(num) = v {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-    //
-    // if let Some(num) = b {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-    //
-    // if let Some(num) = g {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-    //
-    // if let Some(num) = y {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-    //
-    // if let Some(num) = o {
-    //     part2 += num * 6;
-    // } else {
-    //     part2 += 1;
-    // }
-
-    (sum as u32, part2) 
+    (part1, part2) 
 }
 
 #[cfg(test)]
