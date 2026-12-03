@@ -17,6 +17,7 @@ mod year_2025_day_11;
 mod year_2025_day_12;
 mod year_2026_day_01;
 mod year_2026_day_02;
+mod year_2026_day_03;
 
 fn print_solution<T: std::fmt::Debug, U: std::fmt::Debug>(solution: (T, U)) {
     let (part1, part2) = solution;
@@ -55,6 +56,7 @@ fn main() {
         (2025, 12) => print_solution(year_2025_day_12::run(&input)),
         (2026, 1) => print_solution(year_2026_day_01::run(&input)),
         (2026, 2) => print_solution(year_2026_day_02::run(&input)),
+        (2026, 3) => print_solution(year_2026_day_03::run(&input)),
         (_, _) => println!("Could not find year/day combination")
     }
 }
