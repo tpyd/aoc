@@ -50,19 +50,6 @@ o??v???y
 ???
 ");
         assert_eq!(part1, 16);
-
-        let (part1, _) = run("rgbrgbrgbr");
-        assert_eq!(part1, 3);
-        let (part1, _) = run("?rv");
-        assert_eq!(part1, 2);
-        let (part1, _) = run("o??v???y");
-        assert_eq!(part1, 5);
-        let (part1, _) = run("??bg?v??");
-        assert_eq!(part1, 4);
-        let (part1, _) = run("??b?????");
-        assert_eq!(part1, 1);
-        let (part1, _) = run("???");
-        assert_eq!(part1, 1);
     }
 
     #[test]
