@@ -1,5 +1,5 @@
 fn find(barcode: &str) -> usize {
-    'size: for instruction_size in 1..=barcode.len() {
+    'size: for instruction_size in 1..barcode.len() {
         let mut instructions = ['?'].repeat(instruction_size);
 
         for chunk in barcode.chars().collect::<Vec<char>>().chunks(instruction_size) {
@@ -19,7 +19,7 @@ fn find(barcode: &str) -> usize {
         return instruction_size;
     }
 
-    unreachable!();
+    return barcode.len();
 }
 
 pub fn run(input: &str) -> (usize, usize) {
