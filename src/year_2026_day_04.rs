@@ -1,42 +1,35 @@
 fn find(barcode: &str) -> usize {
-    for instruction_size in 1..=barcode.len() {
-        let mut instructions: Vec<char> = ['?'].repeat(instruction_size);
-        let mut valid = true;
+    'size: for instruction_size in 1..=barcode.len() {
+        let mut instructions = ['?'].repeat(instruction_size);
 
         for chunk in barcode.chars().collect::<Vec<char>>().chunks(instruction_size) {
             for (i, c) in chunk.iter().enumerate() {
-                if instructions[i] == *c || instructions[i] == '?' || *c == '?' {
-                    if *c != '?' {
-                        instructions[i] = *c;
-                    }
+                if instructions[i] != *c && instructions[i] != '?' && *c != '?' {
+                    continue 'size;
+                }
+
+                if *c == '?' {
                     continue;
                 }
 
-                valid = false;
-                break;
-            }
-
-            if !valid {
-                break;
+                instructions[i] = *c;
             }
         }
 
-        if valid {
-            return instruction_size;
-        }
+        return instruction_size;
     }
 
-    return 0;
+    unreachable!();
 }
 
 pub fn run(input: &str) -> (usize, usize) {
     let mut part1 = 0;
 
-    for line in input.trim_end().lines() {
+    for line in input.lines() {
         part1 += find(line);
     }
 
-    let part2_input = input.replace('\n', "");
+    let part2_input: String = input.lines().collect();
     let part2 = find(&part2_input);
 
     (part1, part2) 
@@ -46,13 +39,6 @@ pub fn run(input: &str) -> (usize, usize) {
 mod tests {
     use super::*;
     use crate::utils;
-
-    // TODO remove
-    #[test]
-    fn test_custom() {
-        let (part1, _) = run("r?b");
-        assert_eq!(part1, 3);
-    }
 
     #[test]
     fn test_part1() {
