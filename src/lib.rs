@@ -18,3 +18,4 @@ pub mod year_2025_day_12;
 pub mod year_2026_day_01;
 pub mod year_2026_day_02;
 pub mod year_2026_day_03;
+pub mod year_2026_day_04;
