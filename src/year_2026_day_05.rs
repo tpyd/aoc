@@ -3,45 +3,43 @@ use std::collections::{HashSet, VecDeque};
 fn press(num: u32, button_text: &str) -> u32 {
     let button = &button_text[1..button_text.len()-1];
     match button {
-        button if button.contains("->") => {
+        button if button.contains("-") => {
             let from = &button[..1];
             let to = &button[button.len()-1..];
-            let numstr = num.to_string().replace(from, to);
-            numstr.parse::<u32>().unwrap()
+            num.to_string().replace(from, to).parse().unwrap()
         },
         button if button.starts_with("*") => {
             let mul = &button[1..].parse::<u32>().unwrap();
-            if num * mul >= 10_000 {
-                return num 
+            match num * mul >= 10_000 {
+                true => return num,
+                false => num * mul,
             }
-            num * mul
         },
         button if button.starts_with("/") => {
             let div = &button[1..].parse::<u32>().unwrap();
             num / div
         },
         button if button.starts_with("o") => {
-            let oct = format!("{num:o}");
-            let new = oct.parse::<u32>().unwrap();
-            
-            if new >= 10_000 {
-                return num
+            let oct = format!("{num:o}").parse::<u32>().unwrap();
+            match oct >= 10_000 {
+                true => return num,
+                false => oct
             }
-            new
         },
         button if button.starts_with("b") => {
             num / 10
         },
         _ => {
-            let bnum = button[..1].parse::<u32>().unwrap();
+            let val = button.parse::<u32>().unwrap();
             if num == 0 {
-                return bnum;
+                return val;
             }
-
-            if num * 10 + bnum >= 10_000 {
-                return num;
+            
+            let new = num * 10 + val;
+            match new >= 10_000 {
+                true => return num,
+                false => new
             }
-            num * 10 + bnum
         }
     }
 }
