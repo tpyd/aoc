@@ -1,13 +1,8 @@
 use std::collections::HashSet;
 
 fn press(num: u32, button_text: &str) -> u32 {
-    let mut button = button_text;
-    if !button_text.is_empty() {
-        button = &button_text[1..button_text.len()-1];
-    }
-    // dbg!(&button);
+    let button = &button_text[1..button_text.len()-1];
     match button {
-        button if button.is_empty() => num,
         button if button.contains("->") => {
             let from = &button[..1];
             let to = &button[button.len()-1..];
@@ -51,17 +46,29 @@ fn press(num: u32, button_text: &str) -> u32 {
     }
 }
 
-fn iter(num: u32, sequence: Vec<&str>, buttons: &Vec<&str>, seen: &mut HashSet<u32>) {
-    // if sequence.len() >= buttons.len() {
-    //     // seen.insert(num);
-    //     return;
-    // }
+fn iter1(num: u32, sequence: Vec<&str>, buttons: &Vec<&str>, seen: &mut HashSet<u32>) {
+    for button in buttons {
+        let mut new_sequence = sequence.clone();
+        new_sequence.push(button);
 
+        let new_num = press(num, button);
+
+        seen.insert(new_num);
+
+        if new_sequence.len() == 3 {
+            continue;
+        }
+
+        iter1(new_num, new_sequence, &buttons, seen);
+    }
+}
+
+fn iter(num: u32, sequence: Vec<&str>, buttons: &Vec<&str>, seen: &mut HashSet<u32>) {
     for button in buttons {
         let mut new_sequence = sequence.clone();
         new_sequence.push(button);
         let new_num = press(num, button);
-        
+
         if seen.contains(&new_num) {
             continue;
         }
@@ -77,27 +84,12 @@ pub fn run(input: &str) -> (usize, usize) {
     seen.insert(0);
 
     let mut buttons = input.trim_end().split(" ").collect::<Vec<&str>>();
-    buttons.push("");
 
-    dbg!(&buttons);
-
-    for button1 in &buttons {
-        let num1 = press(0, button1);
-        // dbg!(&num1);
-        for button2 in &buttons {
-            let num2 = press(num1, button2);
-            for button3 in &buttons {
-                let num3 = press(num2, button3);
-                // dbg!(format!("{num3}: {button1}{button2}{button3}"));
-                if !seen.contains(&num3) {
-                    // dbg!(format!("{num3}: {button1}{button2}{button3}"));
-                    seen.insert(num3);
-                }
-            }
-        }
-    }
-
-    let part1 = seen.iter().sum::<u32>() as usize;
+    // TODO change to using a stack, not recursive?
+    let mut seen1 = HashSet::new();
+    iter1(0, Vec::new(), &buttons, &mut seen1);
+    let part1 = seen1.iter().sum::<u32>() as usize;
+    
 
     let mut seen2 = HashSet::new();
     iter(0, Vec::new(), &buttons, &mut seen2);
