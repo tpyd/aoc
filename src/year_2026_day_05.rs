@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 fn press(num: u32, button_text: &str) -> u32 {
     let button = &button_text[1..button_text.len()-1];
@@ -46,54 +46,39 @@ fn press(num: u32, button_text: &str) -> u32 {
     }
 }
 
-fn iter1(num: u32, sequence: Vec<&str>, buttons: &Vec<&str>, seen: &mut HashSet<u32>) {
-    for button in buttons {
-        let mut new_sequence = sequence.clone();
-        new_sequence.push(button);
+pub fn run(input: &str) -> (u32, u32) {
+    let buttons = input.trim_end().split(" ").collect::<Vec<&str>>();
 
-        let new_num = press(num, button);
+    let mut stack: VecDeque<(u32, Vec<&str>)> = VecDeque::new();
+    stack.push_back((0, Vec::new()));
+    let mut seen_part1 = HashSet::new();
+    let mut seen_part2 = HashSet::new();
 
-        seen.insert(new_num);
+    while !stack.is_empty() {
+        let (num, sequence) = stack.pop_front().unwrap();
 
-        if new_sequence.len() == 3 {
-            continue;
+        for button in &buttons {
+            let mut new_sequence = sequence.clone();
+            new_sequence.push(button);
+
+            let new_num = press(num, button);
+
+            if new_sequence.len() <= 3 {
+                seen_part1.insert(new_num);
+            }
+
+            if seen_part2.contains(&new_num) {
+                continue;
+            }
+
+            seen_part2.insert(new_num);
+
+            stack.push_back((new_num, new_sequence));
         }
-
-        iter1(new_num, new_sequence, &buttons, seen);
     }
-}
 
-fn iter(num: u32, sequence: Vec<&str>, buttons: &Vec<&str>, seen: &mut HashSet<u32>) {
-    for button in buttons {
-        let mut new_sequence = sequence.clone();
-        new_sequence.push(button);
-        let new_num = press(num, button);
-
-        if seen.contains(&new_num) {
-            continue;
-        }
-
-        seen.insert(new_num);
-
-        iter(new_num, new_sequence, &buttons, seen);
-    }
-}
-
-pub fn run(input: &str) -> (usize, usize) {
-    let mut seen: HashSet<u32> = HashSet::new();     
-    seen.insert(0);
-
-    let mut buttons = input.trim_end().split(" ").collect::<Vec<&str>>();
-
-    // TODO change to using a stack, not recursive?
-    let mut seen1 = HashSet::new();
-    iter1(0, Vec::new(), &buttons, &mut seen1);
-    let part1 = seen1.iter().sum::<u32>() as usize;
-    
-
-    let mut seen2 = HashSet::new();
-    iter(0, Vec::new(), &buttons, &mut seen2);
-    let part2 = seen2.iter().sum::<u32>() as usize;
+    let part1 = seen_part1.iter().sum::<u32>();
+    let part2 = seen_part2.iter().sum::<u32>();
 
     (part1, part2)
 }
