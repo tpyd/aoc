@@ -10,7 +10,6 @@ fn find(lights: &HashMap<u32, HashSet<u32>>) -> String {
     while !stack.is_empty() {
         let (current_light, distance) = stack.pop_front().unwrap();
         let neighbours = lights[&current_light].clone();
-        dbg!(&current_light, &distance, &neighbours);
         for neighbour in &neighbours {
             if distances.contains_key(neighbour) {
                continue;
@@ -24,7 +23,6 @@ fn find(lights: &HashMap<u32, HashSet<u32>>) -> String {
     let light1 = distances[&1] as i32;
     let light2 = distances[&2] as i32;
     let light3 = distances[&3] as i32;
-    dbg!(&light1, &light2, &light3);
 
     let l1x: i32;
     let l1y: i32;
@@ -64,7 +62,6 @@ fn find(lights: &HashMap<u32, HashSet<u32>>) -> String {
 }
 
 pub fn run(input: &str) -> (u32, String) {
-    dbg!("i");
     let mut lights: HashMap<u32, HashSet<u32>> = HashMap::new();
 
     // TODO store edges and nodes instead?
@@ -93,16 +90,10 @@ pub fn run(input: &str) -> (u32, String) {
         }
     }
 
-    dbg!(&lights);
-
     // distance from 1,2,3 to 2026
     let part2 = find(&lights); 
 
     let mut part1 = 0;
-
-    for light in &lights {
-        // dbg!(&light.1.len());
-    }
 
     loop {
         if lights.len() <= 1 {
@@ -113,17 +104,13 @@ pub fn run(input: &str) -> (u32, String) {
         }
 
         let extracted: Vec<(u32, HashSet<u32>)> = lights.extract_if(|_, v| v.len() <= 2).collect();
-        // dbg!(&extracted);
 
         for (light, connections) in extracted {
             for inner_light in connections {
-                // dbg!(format!("Removing {light} on light {inner_light}"));
                 let inner = lights.get_mut(&inner_light).unwrap();
                 inner.remove(&light);
             }
         }
-
-        // dbg!(&lights);
     }
 
     (part1, part2)
