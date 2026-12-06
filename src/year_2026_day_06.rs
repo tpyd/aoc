@@ -46,6 +46,9 @@ fn find(lights: &HashMap<u32, HashSet<u32>>) -> String {
         l3y = 20;
     }
 
+    // Two solutions:
+    // 27,45 (correct)
+    // 43,61
     for y in 0..1000 {
         for x in 0..1000 {
             let l1dist = (l1x - x).abs() + (l1y - y).abs();
