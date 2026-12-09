@@ -1,43 +1,35 @@
-fn find(i: i64, seed: &str) -> char {
-    if i <= seed.len() as i64 {
-        let chars: Vec<char> = seed.chars().collect();
-        return chars[i as usize - 1];
-    }
-    
-    // TODO change variable names
-    let p = i - seed.len() as i64;
-    let mut chunk = (2 * p).isqrt();
-    if 2 * p > chunk * (chunk + 1) {
-        chunk += 1; 
+fn find(mut i: usize, seed: &[u8]) -> u8 {
+    let sl = seed.len();
+
+    while i > sl {
+        i -= sl;
+        let mut c = (2 * i).isqrt();
+        if 2 * i > c * (c + 1) {
+            c += 1; 
+        }
+        i = c * (c + 1) / 2 - i + c;
     }
 
-    let end_of_chunk = chunk * (chunk + 1) / 2;
-    let d = end_of_chunk - p;
-
-    find(chunk + d, seed)
+    seed[i-1]
 }
 
 pub fn run(input: &str) -> (String, String) {
     let lines: Vec<&str> = input.lines().collect();
     
-    let seed = lines[0].split(" ").last().unwrap().to_owned();
+    let seed = lines[0].split(" ").last().unwrap().as_bytes().to_owned();
     let start = lines[1].split(" ").last().unwrap().parse::<usize>().unwrap();
     let len = lines[2].split(" ").last().unwrap().parse::<usize>().unwrap();
 
-    let mut passwordletters = Vec::new();
-    for i in 0..len {
-        let letter = find(start as i64 + i as i64, &seed);
-        passwordletters.push(letter);
-    }
-    let part1: String = passwordletters.iter().collect(); 
+    let mut part1 = String::with_capacity(len);
+    let mut part2 = String::with_capacity(len);
 
-
-    let mut passwordletters2 = Vec::new();
     for i in 0..len {
-        let letter = find(start as i64 + 100_000_000_000_000 + i as i64, &seed);
-        passwordletters2.push(letter);
+        let part1_letter = find(start + i, &seed);
+        part1.push(part1_letter as char);
+
+        let part2_letter = find(start + 100_000_000_000_000 + i, &seed);
+        part2.push(part2_letter as char);
     }
-    let part2: String = passwordletters2.iter().collect(); 
 
     (part1, part2) 
 }
