@@ -298,7 +298,7 @@ fn verify(grid: &Vec<Vec<char>>, dots: &[(usize, usize)]) -> bool {
     true
 }
 
-fn validate(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mut Vec<Vec<char>>) -> bool {
+fn validate(dots: &Vec<(usize, usize)>, grid: &mut Vec<Vec<char>>) -> bool {
     // let mut grid_copy = grid.clone();
     //
     // for ((x, y), trace) in dots.iter().zip(&new_traces) {
@@ -472,7 +472,7 @@ fn validate(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mut Ve
 
     // Verify all dots have been visited
     for (x, y) in dots {
-        if !visited.contains(&(x, y)) {
+        if !visited.contains(&(*x, *y)) {
             dbg!("All dots not visited");
             return false;
         }
@@ -507,9 +507,11 @@ fn filldotgroup(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mu
     'outer: loop {
         let mut candidate = candidates.pop().unwrap();
 
+        for (x, y) in &dots[candidate.len()..] {
+            grid_copy[*y][*x] = '.';
+        }
+
         for trace in &traces {
-            // let mut new_candidate = candidate.clone();
-            // new_candidate.push(*trace);
             candidate.push(*trace);
 
             // Fast prune invalid traces
@@ -517,55 +519,34 @@ fn filldotgroup(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mu
             for (trace, (x, y)) in candidate.iter().zip(&dots) {
                 grid_copy[*y][*x] = *trace;
             }
+
+            // let index = candidate.len() - 1;
+            // let (x, y) = dots[index];
+            // grid_copy[y][x] = candidate[index];
+
             let valid = verify(&grid_copy, &dots[..candidate.len()]);
             verified += 1;
 
-            if !valid {
-                for (_, (x, y)) in candidate.iter().zip(&dots) {
-                    grid_copy[*y][*x] = '.';
-                }
-                candidate.pop();
-
-                continue;
-            }
-
-            if candidate.len() == dots.len() {
-                // println!("Trying {:?}", new_candidate);
-
-                let valid = validate(dots.clone(), edges.clone(), &mut grid_copy);
+            if valid && candidate.len() == dots.len() {
+                let valid_solution = validate(&dots, &mut grid_copy);
                 validated += 1;
-                // let mut valid = false;
-                // TEMP debug
-                // if new_candidate[0] == 'L' && new_candidate[1] == '-' && new_candidate[2] == '7' && new_candidate[3] == 'F' {
-                //     valid = validate(dots.clone(), new_candidate.clone(), edge.clone(), grid);
-                //     println!("Validating: {:?}. Valid: {}", new_candidate, valid);
-                //     valid_candidate = new_candidate;
-                //     break 'outer;
-                // }
-                if valid {
+
+                if valid_solution {
                     println!("Valid!");
                     valid_candidate = candidate;
-                    // TODO needed?
-                    // for (_, (x, y)) in new_candidate.iter().zip(&dots) {
-                    //     grid_copy[*y][*x] = '.';
-                    // }
 
                     break 'outer;
                 }
             }
 
-            for (_, (x, y)) in candidate.iter().zip(&dots) {
-                grid_copy[*y][*x] = '.';
-            }
-
-            if candidate.len() < dots.len() {
+            if valid && candidate.len() < dots.len() {
                 candidates.push(candidate.clone());
             }
 
             candidate.pop();
         }
 
-        if verified % 1000 == 0 {
+        if verified % 10000 == 0 {
             println!("Verified {}", verified);
         }
 
@@ -580,93 +561,94 @@ fn filldotgroup(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mu
     }
 }
 
-// fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) {
-//     // Find all dots
-//     let mut stack = vec![(x, y)];
-//     let mut dots = Vec::new();
-//     let mut edges = Vec::new();
-//     let mut visited: HashSet<(usize, usize)> = HashSet::new();
-//
-//     while !stack.is_empty() {
-//         let (x, y) = stack.pop().unwrap();
-//
-//         let left = grid.get(y).and_then(|row| row.get(x.wrapping_sub(1))).unwrap_or(&'#').clone();
-//         let top = grid.get(y.wrapping_sub(1)).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
-//         let right = grid.get(y).and_then(|row| row.get(x+1)).unwrap_or(&'#').clone();
-//         let bottom = grid.get(y+1).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
-//
-//         // println!("Checking: ({}, {}).", x, y);
-//         // std::io::stdout().flush().unwrap();
-//
-//         if top == '.' {
-//             if !visited.contains(&(x, y-1)) {
-//                 stack.push((x, y-1));
-//                 dots.push((x, y-1));
-//                 visited.insert((x, y-1));
-//             }
-//         }
-//         if bottom == '.' {
-//             if !visited.contains(&(x, y+1)) {
-//                 stack.push((x, y+1));
-//                 dots.push((x, y+1));
-//                 visited.insert((x, y+1));
-//             }
-//         }
-//         if left == '.' {
-//             if !visited.contains(&(x-1, y)) {
-//                 stack.push((x-1, y));
-//                 dots.push((x-1, y));
-//                 visited.insert((x-1, y));
-//             }
-//         }
-//         if right == '.' {
-//             if !visited.contains(&(x+1, y)) {
-//                 stack.push((x+1, y));
-//                 dots.push((x+1, y));
-//                 visited.insert((x+1, y));
-//             }
-//         }
-//
-//         if top == 'F' || top == '|' || top == '7' {
-//             let cord = (x, y-1);
-//             if !edges.contains(&cord) {
-//                 edges.push(cord);
-//             }
-//         }
-//         if bottom == '|' || bottom == 'L' || bottom == 'J' {
-//             let cord = (x, y+1);
-//             if !edges.contains(&cord) {
-//                 edges.push(cord);
-//             }
-//         }
-//         if left == '-' || left == 'F' || left == 'L' {
-//             let cord = (x-1, y);
-//             if !edges.contains(&cord) {
-//                 edges.push(cord);
-//             }
-//         }
-//         if right == '-' || right == 'J' || right == '7' {
-//             let cord = (x+1, y);
-//             if !edges.contains(&cord) {
-//                 edges.push(cord);
-//             }
-//         }
-//
-//         // dbg!(&dots, &dots.len());
-//         // dbg!(&dots.len());
-//         // dots = 17
-//     }
-//
-//     println!("Dot group size: {}", dots.len());
-//     // dbg!(&dots);
-//     // dbg!(&edges);
-//     let mut gridcopy = grid.clone();
-//     filldotgroup(dots.clone(), edges.clone(), &mut gridcopy);
-//
-//     for (x, y) in &dots {
-//         grid[*y][*x] = gridcopy[*y][*x];
-//     }
-// }
+fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
+    // Find all dots
+    let mut stack = vec![(x, y)];
+    let mut dots = Vec::new();
+    let mut edges = Vec::new();
+    let mut visited: HashSet<(usize, usize)> = HashSet::new();
+
+    while !stack.is_empty() {
+        let (x, y) = stack.pop().unwrap();
+
+        let left = grid.get(y).and_then(|row| row.get(x.wrapping_sub(1))).unwrap_or(&'#').clone();
+        let top = grid.get(y.wrapping_sub(1)).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
+        let right = grid.get(y).and_then(|row| row.get(x+1)).unwrap_or(&'#').clone();
+        let bottom = grid.get(y+1).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
+
+        // println!("Checking: ({}, {}).", x, y);
+        // std::io::stdout().flush().unwrap();
+
+        if top == '.' {
+            if !visited.contains(&(x, y-1)) {
+                stack.push((x, y-1));
+                dots.push((x, y-1));
+                visited.insert((x, y-1));
+            }
+        }
+        if bottom == '.' {
+            if !visited.contains(&(x, y+1)) {
+                stack.push((x, y+1));
+                dots.push((x, y+1));
+                visited.insert((x, y+1));
+            }
+        }
+        if left == '.' {
+            if !visited.contains(&(x-1, y)) {
+                stack.push((x-1, y));
+                dots.push((x-1, y));
+                visited.insert((x-1, y));
+            }
+        }
+        if right == '.' {
+            if !visited.contains(&(x+1, y)) {
+                stack.push((x+1, y));
+                dots.push((x+1, y));
+                visited.insert((x+1, y));
+            }
+        }
+
+        if top == 'F' || top == '|' || top == '7' {
+            let cord = (x, y-1);
+            if !edges.contains(&cord) {
+                edges.push(cord);
+            }
+        }
+        if bottom == '|' || bottom == 'L' || bottom == 'J' {
+            let cord = (x, y+1);
+            if !edges.contains(&cord) {
+                edges.push(cord);
+            }
+        }
+        if left == '-' || left == 'F' || left == 'L' {
+            let cord = (x-1, y);
+            if !edges.contains(&cord) {
+                edges.push(cord);
+            }
+        }
+        if right == '-' || right == 'J' || right == '7' {
+            let cord = (x+1, y);
+            if !edges.contains(&cord) {
+                edges.push(cord);
+            }
+        }
+
+        // dbg!(&dots, &dots.len());
+        // dbg!(&dots.len());
+        // dots = 17
+    }
+
+    println!("Dot group size: {}", dots.len());
+    return (dots, edges);
+    // dbg!(&dots);
+    // dbg!(&edges);
+    // let mut gridcopy = grid.clone();
+    // filldotgroup(dots.clone(), edges.clone(), &mut gridcopy);
+    //
+    // for (x, y) in &dots {
+    //     grid[*y][*x] = gridcopy[*y][*x];
+    // }
+}
 
 pub fn run(input: &str) -> (u64, u64) {
     // let grid: Vec<Vec<char>> = Vec::new();
@@ -744,8 +726,36 @@ pub fn run(input: &str) -> (u64, u64) {
             part1 += base_print_time * (1 + 1000 * x + y) as u64;
         }
     }
+    let lines = grid.iter().map(|line| line.iter().collect::<String>());
+    for line in lines {
+        println!("{line}");
+    }
 
-    // Fill rest
+
+    // ------------------------
+    // Smarter stuff, trying to fill in non-loops
+    for y in 0..grid.len() {
+        for x in 0..grid[0].len() {
+            if grid[y][x] != '.' {
+                continue;
+            }
+
+            let (dots, edges) = finddotgroup(x, y, &mut grid);
+            
+            for edge in edges {
+                // Try to follow edge until we reach another edge.
+                // If these hit before width*height-obstacles steps we have a loot and should not connect them when filling in dots
+
+            
+            }
+        }
+    }
+
+
+
+
+    // ------------------------
+    // Brute force rest
     dbg!("ASDASDASDAS");
     let mut dots = Vec::new();
     'outer: for y in 0..grid.len() {
@@ -755,7 +765,7 @@ pub fn run(input: &str) -> (u64, u64) {
             }
 
             dots.push((x, y));
-            println!("Found dot at ({x}, {y}), finding dot group");
+            // println!("Found dot at ({x}, {y}), finding dot group");
             // finddotgroup(x, y, &mut grid);
             // break 'outer;
         }
@@ -764,11 +774,7 @@ pub fn run(input: &str) -> (u64, u64) {
     if dots.len() > 0 {
         filldotgroup(dots, Vec::new(), &mut grid);
     }
-
-    let lines = grid.iter().map(|line| line.iter().collect::<String>());
-    for line in lines {
-        println!("{line}");
-    }
+    // ------------------------
 
     let mut part2 = 0;
 
