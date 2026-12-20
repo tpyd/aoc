@@ -1,25 +1,5 @@
 use std::collections::HashSet;
 
-fn fill_grid(grid: &mut Vec<Vec<char>>) {
-    let mut grid_changed = true;
-
-    while grid_changed {
-        grid_changed = false;
-
-        for y in 0..grid.len() {
-            for x in 0..grid[0].len() {
-                if grid[y][x] != '.' {
-                    continue;
-                }
-                let changed = fill_cell(x, y, grid);
-                if changed {
-                    grid_changed = true;
-                }
-            }
-        }
-    }
-}
-
 fn fill_cell(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> bool {
     let left = grid.get(y).and_then(|row| row.get(x.wrapping_sub(1))).unwrap_or(&'#');
     let top = grid.get(y.wrapping_sub(1)).and_then(|row| row.get(x)).unwrap_or(&'#');
@@ -195,6 +175,26 @@ fn fill_cell(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> bool {
 
     grid[y][x] = new_char;
     new_char != '.'
+}
+
+fn fill_grid(grid: &mut Vec<Vec<char>>) {
+    let mut grid_changed = true;
+
+    while grid_changed {
+        grid_changed = false;
+
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                if grid[y][x] != '.' {
+                    continue;
+                }
+                let changed = fill_cell(x, y, grid);
+                if changed {
+                    grid_changed = true;
+                }
+            }
+        }
+    }
 }
 
 fn find_dot_group(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
