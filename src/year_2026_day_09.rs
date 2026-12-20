@@ -6,7 +6,6 @@ fn fill_cell(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> bool {
     let right = grid.get(y).and_then(|row| row.get(x+1)).unwrap_or(&'#');
     let bottom = grid.get(y+1).and_then(|row| row.get(x)).unwrap_or(&'#');
 
-    // TODO pretty align and pretty sort, order from task: #, ., |, -, F, 7, L, J
     let new_char = match (left, top, right, bottom) {
         ('#', '#', _, _) => 'F',
         ('#', '-', _, _) => 'F',
