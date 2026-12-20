@@ -175,9 +175,9 @@ fn fill(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> bool {
     };
 
     if (y == 15 && x == 94) || (y == 15 && x == 95)  {
-        dbg!(format!("set ({x}, {y}) to be {new_char}. left: {left}, top: {top}, right: {right}, bottom: {bottom}"));
-        dbg!(grid[y][x+1]);
-        dbg!(new_char, new_char != '.');
+        // dbg!(format!("set ({x}, {y}) to be {new_char}. left: {left}, top: {top}, right: {right}, bottom: {bottom}"));
+        // dbg!(grid[y][x+1]);
+        // dbg!(new_char, new_char != '.');
     }
     grid[y][x] = new_char;
     new_char != '.'
@@ -561,7 +561,7 @@ fn filldotgroup(dots: Vec<(usize, usize)>, edges: Vec<(usize, usize)>, grid: &mu
     }
 }
 
-fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
+fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (HashSet<(usize, usize)>, HashSet<(usize, usize)>) {
     // Find all dots
     let mut stack = vec![(x, y)];
     let mut dots = Vec::new();
@@ -638,8 +638,10 @@ fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, u
         // dots = 17
     }
 
-    println!("Dot group size: {}", dots.len());
-    return (dots, edges);
+    // println!("Dot group size: {}", dots.len());
+    let dotshs = HashSet::from_iter(dots);
+    let edgeshs = HashSet::from_iter(edges);
+    return (dotshs, edgeshs);
     // dbg!(&dots);
     // dbg!(&edges);
     // let mut gridcopy = grid.clone();
@@ -648,6 +650,126 @@ fn finddotgroup(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, u
     // for (x, y) in &dots {
     //     grid[*y][*x] = gridcopy[*y][*x];
     // }
+}
+
+
+// START SMART
+
+fn edge_endings(edge: (usize, usize), grid: &mut Vec<Vec<char>>) -> Vec<(usize, usize)> {
+    let mut visited = HashSet::new();
+    let mut stack: VecDeque<(usize, usize)> = VecDeque::new();
+    stack.push_back(edge);
+
+    let mut endings = Vec::new();
+
+    let xmax = grid[0].len() - 1;
+    let ymax = grid.len() - 1;
+
+    while !stack.is_empty() {
+        let (x, y) = stack.pop_front().unwrap();
+        let current_trace = grid[y][x];
+        
+        let ((n1x, n1y), (n2x, n2y)) = match current_trace {
+            '-' => ((x.wrapping_sub(1), y), (x.wrapping_add(1), y)),
+            '|' => ((x, y.wrapping_sub(1)), (x, y.wrapping_add(1))),
+            'F' => ((x, y.wrapping_add(1)), (x.wrapping_add(1), y)),
+            'L' => ((x, y.wrapping_sub(1)), (x.wrapping_add(1), y)),
+            '7' => ((x.wrapping_sub(1), y), (x, y.wrapping_add(1))),
+            'J' => ((x.wrapping_sub(1), y), (x, y.wrapping_sub(1))),
+            _ => {
+                let lines = grid.iter().map(|line| line.iter().collect::<String>());
+                for line in lines {
+                    println!("{line}");
+                }
+                dbg!(&current_trace, &x, &y);
+                panic!();
+            }
+        };
+
+        if n1x > xmax || n2x > xmax || n1y > ymax || n2y > ymax {
+            panic!("INVALID. OUT OF BOUNDS REACH");
+        }
+        
+        let dir1 = (n1x, n1y);
+        let dir2= (n2x, n2y);
+        let trace1 = grid[n1y][n1x];
+        let trace2 = grid[n2y][n2x];
+
+        if trace1 == '.' {
+            endings.push(dir1);
+        }
+        if trace2 == '.' {
+            endings.push(dir2);
+        }
+        // println!("This is '{}' at ({}, {}). Neighbours is '{}' at ({}, {}) and '{}' at ({}, {})", current_trace, x, y, trace1, n1x, n1y, trace2, n2x, n2y);
+        if !visited.contains(&dir1) && trace1 != '.' {
+            stack.push_back(dir1);
+        }
+        if !visited.contains(&dir2) && trace2 != '.' {
+            stack.push_back(dir2);
+        }
+
+        visited.insert((x, y));
+    }
+
+    endings
+}
+
+fn solvedotgroup(dots: &Vec<(usize, usize)>, edges: &Vec<(usize, usize)>, grid: &mut Vec<Vec<char>>) {
+    for edge in edges {
+        // Find where this edge has its two holes
+        let endings = edge_endings(*edge, grid);
+        let mut iter = endings.iter();
+        let ending1 = iter.next().unwrap();
+        let ending2 = iter.next().unwrap();
+
+        // Check that both endings are in the same dot group
+        if !dots.contains(ending1) || !dots.contains(ending2) {
+            return;
+        }
+
+        // If yes, connecting these will make a loop shorter than whats allowed. Temporary close one of them
+        let (e2x, e2y) = *ending2;
+        grid[e2y][e2x] = '#';
+
+        // Try to fill the other edge
+        let (e1x, e1y) = *ending1;
+        fill(e1x, e1y, grid);
+
+        // Remove temporary block
+        grid[e2y][e2x] = '.';
+
+        // Apply part 1 again
+        let mut grid_changed = true;
+        while grid_changed {
+            grid_changed = false;
+
+            for y in 0..grid.len() {
+                for x in 0..grid[0].len() {
+                    if grid[y][x] != '.' {
+                        continue;
+                    }
+                    let changed = fill(x, y, grid);
+                    if changed {
+                        grid_changed = true;
+                    }
+                }
+            }
+        }
+
+        // Check if dot group is solved
+        let mut solved = true;
+        for (dx, dy) in dots {
+            if grid[*dy][*dx] == '.' {
+                solved = false;
+                break;
+            }
+        }
+
+        if solved {
+            return;
+        }
+    }
 }
 
 pub fn run(input: &str) -> (u64, u64) {
@@ -693,10 +815,10 @@ pub fn run(input: &str) -> (u64, u64) {
         // println!("-----------------");
     }
 
-    let lines = grid.iter().map(|line| line.iter().collect::<String>());
-    for line in lines {
-        println!("{line}");
-    }
+    // let lines = grid.iter().map(|line| line.iter().collect::<String>());
+    // for line in lines {
+    //     println!("{line}");
+    // }
     // println!("-----------------");
 
     // dbg!(&grid);
@@ -726,54 +848,78 @@ pub fn run(input: &str) -> (u64, u64) {
             part1 += base_print_time * (1 + 1000 * x + y) as u64;
         }
     }
-    let lines = grid.iter().map(|line| line.iter().collect::<String>());
-    for line in lines {
-        println!("{line}");
-    }
 
 
     // ------------------------
     // Smarter stuff, trying to fill in non-loops
-    for y in 0..grid.len() {
-        for x in 0..grid[0].len() {
-            if grid[y][x] != '.' {
-                continue;
-            }
+    let mut dotgroups: Vec<(Vec<(usize, usize)>, Vec<(usize, usize)>)> = Vec::new();
+    'outer: loop {
+        dotgroups.clear();
+        let mut dotgroups = Vec::new();
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                if grid[y][x] != '.' {
+                    continue;
+                }
 
-            let (dots, edges) = finddotgroup(x, y, &mut grid);
-            
-            for edge in edges {
-                // Try to follow edge until we reach another edge.
-                // If these hit before width*height-obstacles steps we have a loot and should not connect them when filling in dots
-
-            
+                let (dots, edges) = finddotgroup(x, y, &mut grid);
+                if !dotgroups.contains(&(dots.clone(), edges.clone())) {
+                    dotgroups.push((dots, edges));
+                }
             }
         }
+
+        // dbg!(dotgroups.len());
+
+        for (dots, edges) in &dotgroups {
+            let dotsvec: Vec<(usize, usize)> = dots.iter().cloned().collect();
+            let edgesvec = edges.iter().cloned().collect();
+            solvedotgroup(&dotsvec, &edgesvec, &mut grid);
+        }
+
+        // println!("----------------------------------");
+        // let lines = grid.iter().map(|line| line.iter().collect::<String>());
+        // for line in lines {
+        //     println!("{line}");
+        // }
+
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                if grid[y][x] == '.' {
+                    continue 'outer;
+                }
+            }
+        }
+
+        break;
     }
 
-
-
+    // println!("----------------------------------");
+    // let lines = grid.iter().map(|line| line.iter().collect::<String>());
+    // for line in lines {
+    //     println!("{line}");
+    // }
 
     // ------------------------
     // Brute force rest
-    dbg!("ASDASDASDAS");
-    let mut dots = Vec::new();
-    'outer: for y in 0..grid.len() {
-        for x in 0..grid[0].len() {
-            if grid[y][x] != '.' {
-                continue;
-            }
-
-            dots.push((x, y));
-            // println!("Found dot at ({x}, {y}), finding dot group");
-            // finddotgroup(x, y, &mut grid);
-            // break 'outer;
-        }
-    }
-
-    if dots.len() > 0 {
-        filldotgroup(dots, Vec::new(), &mut grid);
-    }
+    // dbg!("ASDASDASDAS");
+    // let mut dots = Vec::new();
+    // 'outer: for y in 0..grid.len() {
+    //     for x in 0..grid[0].len() {
+    //         if grid[y][x] != '.' {
+    //             continue;
+    //         }
+    //
+    //         dots.push((x, y));
+    //         // println!("Found dot at ({x}, {y}), finding dot group");
+    //         // finddotgroup(x, y, &mut grid);
+    //         // break 'outer;
+    //     }
+    // }
+    //
+    // if dots.len() > 0 {
+    //     filldotgroup(dots, Vec::new(), &mut grid);
+    // }
     // ------------------------
 
     let mut part2 = 0;
@@ -799,7 +945,7 @@ pub fn run(input: &str) -> (u64, u64) {
             let this_print_time = base_print_time * (1 + 1000 * x + y) as u64;
             part2 += this_print_time;
 
-            println!("Trace: '{}' base print time: {} at location ({}, {}) total: {}", trace, base_print_time, x, y, this_print_time);
+            // println!("Trace: '{}' base print time: {} at location ({}, {}) total: {}", trace, base_print_time, x, y, this_print_time);
         }
     }
          
@@ -811,48 +957,48 @@ mod tests {
     use super::*;
     use crate::utils;
 
-//     #[test]
-//     fn test_part1() {
-//         let (part1, _) = run("F.7
-// |#|
-// L-J
-// ");
-//         assert_eq!(part1, 50104);
-//
-//
-//         let (part1, _) = run("...#..
-// ......
-// F...F.
-// L..7..
-// ......
-// ...#..
-// ");
-//         assert_eq!(part1, 290521);
-//
-//         let (part1, _) = run("..........
-// .|.F..|...
-// ..|....-..
-// ...L.F-..J
-// L...#...-.
-// .....-...|
-// ..7#L..|..
-// |.........
-// ..||..-.-.
-// ..........
-// ");
-//         assert_eq!(part1, 1853455);
-//     }
+    #[test]
+    fn test_part1() {
+        let (part1, _) = run("F.7
+|#|
+L-J
+");
+        assert_eq!(part1, 50104);
+
+
+        let (part1, _) = run("...#..
+......
+F...F.
+L..7..
+......
+...#..
+");
+        assert_eq!(part1, 290521);
+
+        let (part1, _) = run("..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+");
+        assert_eq!(part1, 1853455);
+    }
 
     #[test]
     fn test_part2() {
-//         let (_, part2) = run("...#..
-// ......
-// F...F.
-// L..7..
-// ......
-// ...#..
-// ");
-//         assert_eq!(part2, 662985);
+        let (_, part2) = run("...#..
+......
+F...F.
+L..7..
+......
+...#..
+");
+        assert_eq!(part2, 662985);
 
         let (_, part2) = run("..........
 .|.F..|...
@@ -868,12 +1014,12 @@ L...#...-.
         assert_eq!(part2, 2663193);
     }
 
-    // #[test]
-    // fn test_real() {
-    //     let input = utils::read_input(2026, 9);
-    //     let (part1, part2) = run(&input);
-    //
-    //     assert_eq!(part1, 8203509161);
-    //     // assert_eq!(part2, 284762202);
-    // }
+    #[test]
+    fn test_real() {
+        let input = utils::read_input(2026, 9);
+        let (part1, part2) = run(&input);
+
+        assert_eq!(part1, 8203509161);
+        assert_eq!(part2, 8815062721);
+    }
 }
