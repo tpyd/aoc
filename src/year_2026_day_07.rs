@@ -1,37 +1,26 @@
 use std::{collections::HashSet, iter};
 
-fn ge(equations: &mut Vec<Vec<f32>>) {
+fn gauss_elimination(equations: &mut Vec<Vec<f32>>) {
     let mut locked_rows: Vec<usize> = Vec::new();
     let mut col_count = 0;
 
     for c in 0..equations[0].len()-1 {
-        // println!("Currently at col {c}");
         let row_nums: Vec<usize> = equations
             .iter()
             .enumerate()
             .filter(|(_, row)| row[c] != 0.)
             .map(|(i, _)| i)
-            // .filter(|i| !locked_rows.contains(&i))
             .collect();
-
-        if row_nums.len() == 0 {
-            panic!("You need to uncomment 'continue' and increment order_row");
-            // continue;
-        }
 
         let mut candidates = row_nums.iter().filter(|r| !locked_rows.contains(&r));
         let lead_exist = candidates.next();
         if lead_exist.is_none() {
-            // println!("Skipping lead row {c}");
-            // println!("--------------------");
             continue;
         }
 
         let lead_index = lead_exist.unwrap().clone();
         let lead = &equations[lead_index];
         let others: Vec<usize> = row_nums.iter().filter(|i| lead_index != **i).cloned().collect();
-        // let lead = &equations[row_nums[0]].clone();
-        // println!("Lead row: {}. Other rows to update: {:?}", lead_index, row_nums);
 
         // Normalize
         if lead[c] != 1. {
@@ -47,29 +36,16 @@ fn ge(equations: &mut Vec<Vec<f32>>) {
         for followup_index in &others {
             let followup = &equations[*followup_index];
             let coef = followup[c];
-            // dbg!(coef);
 
             for col_index in c..equations[0].len() {
-                // if equations[*followup_index][col_index] == 0. {  // Maybe just skip this check
-                //     continue;
-                // }
-
-                // println!("Updating index {}, column {}, with -= {} * {}", &followup_index, col_index, coef, &lead[col_index]);
                 equations[*followup_index][col_index] -= coef * lead[col_index];
             }
         }
 
         // Reorder
-        // println!("Swapping {} and {}", lead_index, col_count);
         equations.swap(lead_index, col_count);
         locked_rows.push(col_count);
         col_count += 1;
-
-        // println!("Result:");
-        // for x in &mut *equations {
-        //     println!("{:?}", x);
-        // }
-        // println!("--------------------");
     }
 }
 
@@ -152,26 +128,13 @@ pub fn run(input: &str) -> (String, String) {
         yequations.push(yrow);
     }
 
-    dbg!(&locations);
+    gauss_elimination(&mut xequations);
+    gauss_elimination(&mut yequations);
 
-    // println!("Initial:");
-    // for x in &xequations {
-    //     println!("{:?}", x);
-    // }
-    // println!("--------------------");
-    //
-    // println!("Initial:");
-    // for x in &yequations {
-    //     println!("{:?}", x);
-    // }
-    // println!("--------------------");
-
-    ge(&mut xequations);
-    ge(&mut yequations);
+    let mut part1 = String::new();
+    let mut part2 = String::new();
 
     let shovel_index = locations.iter().position(|x| *x == "SHOVEL").unwrap();
-    // println!("SHOVEL index: {}", shovel_index);
-    let mut part1 = String::new();
     for row in &xequations {
         if row[shovel_index] != 0. {
             part1 += &row[row.len()-1].to_string().to_owned(); 
@@ -186,14 +149,11 @@ pub fn run(input: &str) -> (String, String) {
         }
     }
 
-    // for x in &yequations {
-    //     println!("{:?}", x);
-    // }
-    // println!("--------------------");
+    if !locations.contains(&"X") {
+        return (part1, part2)
+    }
 
     let x_index = locations.iter().position(|x| *x == "X").unwrap();
-    // println!("X index: {}", x_index);
-    let mut part2 = String::new();
     for row in &xequations {
         if row[x_index] != 0. {
             part2 += &row[row.len()-1].to_string().to_owned(); 
@@ -208,69 +168,8 @@ pub fn run(input: &str) -> (String, String) {
         }
     }
 
-    (part1.into(), part2.into())
+    (part1, part2)
 }
-
-/*
-A = 10606
-B = A + 17
-C = D - 91
-E = 10379
-G = H
-S = F + (C - F) / 2
-F = 9960
-D = E + (B - E) / 2
-
--------
-
-2F/2 + (C-F)/2
-
-(2F + C - F) / 2
-
-F + C / 2
-
---------
-
-A = 10606
-B = A + 17
-C = D - 91
-E = 10379
-G = H
-S = (F + C) / 2
-F = 9960
-D = (E + B) / 2
-
----------
-
-B - A = 17
-C - D = -91
-E = 10379
-G - H = 0
-S - 0.5*F - 0.5*C = 0
-F = 9960
-D - 0.5*E - 0.5*B = 0
-
---------
-
--A + B = 17
-C - D = -91
-E = 10379
-G - H = 0
-S - 0.5*F - 0.5*C = 0
-F = 9960
-D - 0.5*E - 0.5*B = 0
-
-----------
-
--A + B                                             =    17
-                 C - D                             =   -91
-                             E                     = 10379
-                                 G - H             =     0
-           - 0.5*C                       S - 0.5*F =     0
-                                                 F =  9960
-   - 0.5*B           D - 0.5*E                     =     0
-                                    
-*/
 
 #[cfg(test)]
 mod tests {
@@ -291,18 +190,12 @@ D is between E and B
         assert_eq!(part1, "10185,13797");
     }
 
-    // #[test]
-    // fn test_part2() {
-    //     let (_, part2) = run("57");
-    //     assert_eq!(part2, 193050);
-    // }
-
     #[test]
     fn test_real() {
         let input = utils::read_input(2026, 7);
         let (part1, part2) = run(&input);
 
         assert_eq!(part1, "10599,11485");
-        // assert_eq!(part2, 284762202);
+        assert_eq!(part2, "14464,16258");
     }
 }
