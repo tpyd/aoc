@@ -1,247 +1,276 @@
-use std::collections::{HashMap, HashSet};
+use std::{collections::HashSet, iter};
 
-fn find(location: &str, parent: &str, instructions: &HashMap<&str, Vec<&str>>, banlist: &mut HashSet<&str>) -> Option<(i32, i32)> {
-    dbg!(&location);
-    let instructionresultlist = instructions.get(&location);
+fn ge(equations: &mut Vec<Vec<f32>>) {
+    let mut locked_rows: Vec<usize> = Vec::new();
+    let mut col_count = 0;
 
-    let mut reverse_instructions = Vec::new();
-    for (k, v) in instructions {
-        for instruction in v {
-            if instruction.contains(&location) {
-                reverse_instructions.push((k, instruction));
-            }
-        }
-    }
-    dbg!(&reverse_instructions);
+    for c in 0..equations[0].len()-1 {
+        // println!("Currently at col {c}");
+        let row_nums: Vec<usize> = equations
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row[c] != 0.)
+            .map(|(i, _)| i)
+            // .filter(|i| !locked_rows.contains(&i))
+            .collect();
 
-    if instructionresultlist.is_none() {
-        return None;
-    }
-
-    
-    let mut reverse_lookup = false;
-    if instructionresultlist.is_some() {
-        dbg!(&parent);
-        dbg!(&instructionresultlist);
-        for instruction in instructionresultlist.unwrap() {
-            if instruction.contains(&parent) {
-                reverse_lookup = true;
-            }
-        }
-    }
-    dbg!(reverse_lookup);
-
-    if reverse_lookup {
-        // if in between, try those and reverse it
-        dbg!("Reverse lookup");
-        let mut candidates = Vec::new();
-        for (k, v) in instructions {
-            for instruction in v {
-                if instruction.contains("+") || instruction.contains("-") {
-                    continue;
-                }
-                if instruction.contains(&location) {
-                    candidates.push((k, instruction));
-                }
-            }
-        }
-        for candidate in candidates {
-            if *candidate.0 == parent {
-                continue;
-            }
-            let words: Vec<&str> = candidate.1.split(" ").collect();
-            if words[1] == parent || words[3] == parent {
-                continue;
-            }
-            dbg!(&candidate);
-            let wordindex = if words[1] == location { 3 } else { 1 };
-            dbg!("CHECKING", &candidate.0, &words[wordindex]);
-            let location1 = find(candidate.0, location, instructions, banlist);
-            let location2 = find(words[wordindex], location, instructions, banlist);
-
-            // TODO
-            dbg!(location1);
-            dbg!(location2);
+        if row_nums.len() == 0 {
+            panic!("You need to uncomment 'continue' and increment order_row");
+            // continue;
         }
 
-        return None;
-    }
-
-    for instruction in instructionresultlist.unwrap() { 
-        if instruction.starts_with("+") || instruction.starts_with("-") {
-            let words: Vec<&str> = instruction.split(" ").collect();
-            let from = words[2];
-
-            let coords = words[0];
-            let (dx, dy) = coords.split_once(",").unwrap();
-            let result = find(from, location, instructions, banlist);
-            let mut x: i32 = 0;
-            let mut y: i32 = 0;
-            if result.is_none() {
-                // Can be same location as another point
-                // dbg!("Checking", location);
-                let mut same_location = Vec::new();
-                for (k, v) in instructions {
-                    if v.contains(&instruction) && *k != location {
-                        same_location.push(k);
-                    }
-                }
-                // dbg!(&same_location);
-
-                for o in same_location {
-                    // dbg!(&o);
-                    let new = find(o, location, instructions, banlist);
-                    if new.is_some() {
-                        x = new.unwrap().0;
-                        y = new.unwrap().1;
-                    }
-                }
-            } else {
-                (x, y) = result.unwrap();
-            }
-            let nx = x + dx.parse::<i32>().unwrap();
-            let ny = y + dy.parse::<i32>().unwrap();
-            return Some((nx, ny));
-        } else if instruction.starts_with("b") {
-            let words: Vec<&str> = instruction.split(" ").collect();
-
-            dbg!("Trying", words[1], words[3]);
-            let (x1, y1) = find(words[1], location, instructions, banlist).unwrap();
-            let (x2, y2) = find(words[3], location, instructions, banlist).unwrap();
-            let nx = x1 + (x2 - x1) / 2;
-            let ny = y1 + (y2 - y1) / 2;
-            return Some((nx, ny));
-        } else {
-            // at x,y
-            let words: Vec<&str> = instruction.split(" ").collect();
-            // dbg!(&words);
-            let (x, y) = words[1].split_once(",").unwrap();
-            return Some((x.parse::<i32>().unwrap(), y.parse::<i32>().unwrap()));
+        let mut candidates = row_nums.iter().filter(|r| !locked_rows.contains(&r));
+        let lead_exist = candidates.next();
+        if lead_exist.is_none() {
+            // println!("Skipping lead row {c}");
+            // println!("--------------------");
+            continue;
         }
-    }
 
-    return None;
+        let lead_index = lead_exist.unwrap().clone();
+        let lead = &equations[lead_index];
+        let others: Vec<usize> = row_nums.iter().filter(|i| lead_index != **i).cloned().collect();
+        // let lead = &equations[row_nums[0]].clone();
+        // println!("Lead row: {}. Other rows to update: {:?}", lead_index, row_nums);
+
+        // Normalize
+        if lead[c] != 1. {
+            let coef = lead[c];
+            for col_index in c..equations[0].len() {
+                equations[lead_index][col_index] /= coef;
+            }
+        }
+
+        let lead = &equations[lead_index].clone();
+
+        // Subtract other rows
+        for followup_index in &others {
+            let followup = &equations[*followup_index];
+            let coef = followup[c];
+            // dbg!(coef);
+
+            for col_index in c..equations[0].len() {
+                // if equations[*followup_index][col_index] == 0. {  // Maybe just skip this check
+                //     continue;
+                // }
+
+                // println!("Updating index {}, column {}, with -= {} * {}", &followup_index, col_index, coef, &lead[col_index]);
+                equations[*followup_index][col_index] -= coef * lead[col_index];
+            }
+        }
+
+        // Reorder
+        // println!("Swapping {} and {}", lead_index, col_count);
+        equations.swap(lead_index, col_count);
+        locked_rows.push(col_count);
+        col_count += 1;
+
+        // println!("Result:");
+        // for x in &mut *equations {
+        //     println!("{:?}", x);
+        // }
+        // println!("--------------------");
+    }
 }
 
 pub fn run(input: &str) -> (String, String) {
-    let mut instructions = HashMap::new();
+    let mut unique = HashSet::new();
 
     for line in input.lines() {
-        let (location, guide) = line.split_once(" is ").unwrap();
-        instructions.entry(location)
-            .and_modify(|e: &mut Vec<&str>| e.push(guide))
-            .or_insert(vec![guide]);
+        let words: Vec<&str> = line.split(' ').collect();
+        unique.insert(words[0]);
+
+        match words[2] {
+            "at" => {},
+            "between" => {
+                unique.insert(words[3]);
+                unique.insert(words[5]);
+            },
+            _ => {
+                unique.insert(words[4]);
+            }
+        }
     }
 
+    let mut locations: Vec<&str> = Vec::from_iter(unique);
+    locations.sort(); 
+    let row_len = locations.len() + 1;
 
-    // let mut locations = HashMap::new();
-    // let mut stack = vec!["X", "SHOVEL"];
-    // let mut seen = HashSet::new();
-    //
-    // // let mut counter = 0;
-    // while !stack.is_empty() {
-    //     dbg!(&stack.len());
-    //     let location = stack.pop().unwrap();
-    //     dbg!(&stack.len());
-    //
-    //     // if locations.contains_key(&location) {
-    //     //     continue;  // TODO needed?     
-    //     // }
-    //
-    //     if seen.contains(&location) {
-    //         continue;
-    //     }
-    //
-    //     if !instructions.contains_key(&location) {
-    //         dbg!(&location);
-    //         seen.insert(location);
-    //         continue;
-    //     }
-    //     let instruction = instructions.get(&location).unwrap();
-    //
-    //     if instruction.starts_with("+") || instruction.starts_with("-") {
-    //         let words: Vec<&str> = instruction.split(" ").collect();
-    //         let from = words[2];
-    //         if seen.contains(&from) {
-    //             continue;
-    //         }
-    //         if !locations.contains_key(&from) {
-    //             // Can be same location as another point
-    //             for (a, b) in &instructions {
-    //                 if b.contains(*instruction) {
-    //
-    //                 }
-    //             }
-    //
-    //             stack.push(location);
-    //             stack.push(from);
-    //             continue;
-    //         }
-    //
-    //         let coords = words[0];
-    //         let (dx, dy) = coords.split_once(",").unwrap();
-    //         let (x, y) = locations.get(&from).unwrap(); 
-    //         let nx = x + dx.parse::<i32>().unwrap();
-    //         let ny = y + dy.parse::<i32>().unwrap();
-    //         locations.insert(location, (nx, ny));
-    //     } else if instruction.starts_with("b") {
-    //         let words: Vec<&str> = instruction.split(" ").collect();
-    //         let location1 = locations.get(words[1]);
-    //         let location2 = locations.get(words[3]);
-    //         if seen.contains(&words[1]) {
-    //             continue;
-    //         }
-    //         if seen.contains(&words[3]) {
-    //             continue;
-    //         }
-    //         if location1.is_none() && location2.is_none() {
-    //             stack.push(location); 
-    //         }
-    //         if location1.is_none() {
-    //             stack.push(words[1]);
-    //         }
-    //         if location2.is_none() {
-    //             stack.push(words[3]);
-    //         }
-    //         if location1.is_none() || location2.is_none() {
-    //             continue;
-    //         }
-    //         let (x1, y1) = location1.unwrap();
-    //         let (x2, y2) = location2.unwrap();
-    //         let nx = x1 + (x2 - x1) / 2;
-    //         let ny = y1 + (y2 - y1) / 2;
-    //         locations.insert(location, (nx, ny));
-    //     } else {
-    //         // at x,y
-    //         let words: Vec<&str> = instruction.split(" ").collect();
-    //         let (x, y) = words[1].split_once(",").unwrap();
-    //         locations.insert(location, (x.parse::<i32>().unwrap(), y.parse::<i32>().unwrap()));
-    //     }
+    let mut xequations: Vec<Vec<f32>> = Vec::with_capacity(input.lines().count());
+    let mut yequations: Vec<Vec<f32>> = Vec::with_capacity(input.lines().count());
+
+    for line in input.lines() {
+        let words: Vec<&str> = line.split(' ').collect();
+
+        let location = words[0];
+        let loc_index = locations.iter().position(|x| *x == location).unwrap();
+
+        let mut xrow = Vec::from_iter(iter::repeat(0.).take(locations.len() + 1));
+        xrow[loc_index] = 1.;
+        let mut yrow = xrow.clone();
+
+        match words[2] {
+            "at" => {
+                let coords = words[3];
+                let (x, y) = coords.split_once(',').unwrap();
+
+                xrow[row_len-1] = x.parse::<f32>().unwrap();
+                yrow[row_len-1] = y.parse::<f32>().unwrap();
+            },
+            "between" => {
+                let first = words[3];
+                let second = words[5];
+
+                let first_index = locations.iter().position(|x| *x == first).unwrap();
+                let second_index = locations.iter().position(|x| *x == second).unwrap();
+
+                xrow[loc_index] = 2.;
+                yrow[loc_index] = 2.;
+
+                xrow[first_index] = -1.;
+                xrow[second_index] = -1.;
+
+                yrow[first_index] = -1.;
+                yrow[second_index] = -1.;
+            },
+            _ => {
+                let relative_coords = words[2];
+                let (x, y) = relative_coords.split_once(',').unwrap();
+                
+                let relative_to = words[4];
+                let relative_index = locations.iter().position(|x| *x == relative_to).unwrap();
+                
+                xrow[relative_index] = -1.;
+                yrow[relative_index] = -1.;
+
+                xrow[row_len-1] = x.parse::<f32>().unwrap();
+                yrow[row_len-1] = y.parse::<f32>().unwrap();
+            }
+        }
+
+        xequations.push(xrow);
+        yequations.push(yrow);
+    }
+
+    dbg!(&locations);
+
+    // println!("Initial:");
+    // for x in &xequations {
+    //     println!("{:?}", x);
     // }
-
-    // dbg!(&locations);
+    // println!("--------------------");
     //
-    // let (sx, sy) = locations.get("SHOVEL").unwrap();
-    // let part1 = format!("{sx},{sy}");
-    //
-    // dbg!(&locations.get("TW").unwrap());
-    // dbg!(&locations.get("VJVF").unwrap());
-    //
-    // let (xx, xy) = locations.get("X").unwrap();
-    // let part2 = format!("{xx},{xy}");
+    // println!("Initial:");
+    // for x in &yequations {
+    //     println!("{:?}", x);
+    // }
+    // println!("--------------------");
 
-    let mut banlist: HashSet<&str> = HashSet::new();
+    ge(&mut xequations);
+    ge(&mut yequations);
 
-    // let (sx, sy) = find("SHOVEL", "", &instructions, &mut banlist).unwrap();
-    // let part1 = format!("{sx},{sy}");
-    let part1 = "".into(); 
+    let shovel_index = locations.iter().position(|x| *x == "SHOVEL").unwrap();
+    // println!("SHOVEL index: {}", shovel_index);
+    let mut part1 = String::new();
+    for row in &xequations {
+        if row[shovel_index] != 0. {
+            part1 += &row[row.len()-1].to_string().to_owned(); 
+        }
+    }
 
-    let (xx, xy) = find("X", "", &instructions, &mut banlist).unwrap();
-    let part2 = format!("{xx},{xy}");
-        
-    (part1, part2)
-    // (part1, "".into())
+    part1 += ",";
+
+    for row in &yequations {
+        if row[shovel_index] != 0. {
+            part1 += &row[row.len()-1].to_string().to_owned(); 
+        }
+    }
+
+    // for x in &yequations {
+    //     println!("{:?}", x);
+    // }
+    // println!("--------------------");
+
+    let x_index = locations.iter().position(|x| *x == "X").unwrap();
+    // println!("X index: {}", x_index);
+    let mut part2 = String::new();
+    for row in &xequations {
+        if row[x_index] != 0. {
+            part2 += &row[row.len()-1].to_string().to_owned(); 
+        }
+    }
+
+    part2 += ",";
+
+    for row in &yequations {
+        if row[x_index] != 0. {
+            part2 += &row[row.len()-1].to_string().to_owned(); 
+        }
+    }
+
+    (part1.into(), part2.into())
 }
+
+/*
+A = 10606
+B = A + 17
+C = D - 91
+E = 10379
+G = H
+S = F + (C - F) / 2
+F = 9960
+D = E + (B - E) / 2
+
+-------
+
+2F/2 + (C-F)/2
+
+(2F + C - F) / 2
+
+F + C / 2
+
+--------
+
+A = 10606
+B = A + 17
+C = D - 91
+E = 10379
+G = H
+S = (F + C) / 2
+F = 9960
+D = (E + B) / 2
+
+---------
+
+B - A = 17
+C - D = -91
+E = 10379
+G - H = 0
+S - 0.5*F - 0.5*C = 0
+F = 9960
+D - 0.5*E - 0.5*B = 0
+
+--------
+
+-A + B = 17
+C - D = -91
+E = 10379
+G - H = 0
+S - 0.5*F - 0.5*C = 0
+F = 9960
+D - 0.5*E - 0.5*B = 0
+
+----------
+
+-A + B                                             =    17
+                 C - D                             =   -91
+                             E                     = 10379
+                                 G - H             =     0
+           - 0.5*C                       S - 0.5*F =     0
+                                                 F =  9960
+   - 0.5*B           D - 0.5*E                     =     0
+                                    
+*/
 
 #[cfg(test)]
 mod tests {
@@ -267,13 +296,13 @@ D is between E and B
     //     let (_, part2) = run("57");
     //     assert_eq!(part2, 193050);
     // }
-    //
-    // #[test]
-    // fn test_real() {
-    //     let input = utils::read_input(2026, 7);
-    //     let (part1, part2) = run(&input);
-    //
-    //     assert_eq!(part1, "10599,11485");
-    //     assert_eq!(part2, 284762202);
-    // }
+
+    #[test]
+    fn test_real() {
+        let input = utils::read_input(2026, 7);
+        let (part1, part2) = run(&input);
+
+        assert_eq!(part1, "10599,11485");
+        // assert_eq!(part2, 284762202);
+    }
 }
