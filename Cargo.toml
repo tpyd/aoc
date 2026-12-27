@@ -111,3 +111,7 @@ harness = false
 [[bench]]
 name = "year_2026_day_09"
 harness = false
+
+[[bench]]
+name = "year_2026_day_10"
+harness = false
