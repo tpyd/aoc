@@ -15,6 +15,8 @@ use criterion::{criterion_group, criterion_main, Criterion};
 
 fn bench_year_2026(c: &mut Criterion) {
     let mut group = c.benchmark_group("year_2026");
+    // TODO: Restore the default sample size once 2026 day 10 is faster.
+    group.sample_size(10);
     let input_day_1 = read_input(2026, 1);
     let input_day_2 = read_input(2026, 2);
     let input_day_3 = read_input(2026, 3);
