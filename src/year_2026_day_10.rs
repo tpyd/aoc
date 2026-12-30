@@ -1,163 +1,88 @@
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
-#[derive(Debug, PartialEq, Eq)]
-struct Data {
-    distance: i32,
-    score: i32,
-    positions: Vec<(i32, i32)>
-}
-
-impl Data {
-    fn new(distance: i32, score: i32, positions: Vec<(i32, i32)>) -> Self {
-        Self { distance, score, positions } 
-    }
-}
-
-impl Ord for Data {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.score.cmp(&other.score).reverse()
-    }
-}
-
-impl PartialOrd for Data {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.score.partial_cmp(&other.score)?.reverse())
-    }
-}
+const DIRECTIONS: [(isize, isize); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
 pub fn run(input: &str) -> (u64, u64) {
     let mut part1 = 1;
     let mut part2 = 1;
 
     for region in input.split("\n\n") {
-        let shelter: Vec<Vec<char>> = region
-            .lines()
-            .map(|r| r.chars().collect())
-            .collect();
+        let shelter: Vec<&[u8]> = region.lines().map(str::as_bytes).collect();
 
-        let mut starts: Vec<(i32, i32)> = Vec::new();
+        let mut starts = Vec::new();
+        let mut distances = vec![vec![u32::MAX; shelter[0].len()]; shelter.len()];
+        let mut queue = VecDeque::new();
 
-        for y in 0..shelter.len() {
-            for x in 0..shelter[0].len() {
-                if shelter[y][x] == '@' {
-                    starts.push((x as i32, y as i32));
+        let exit_y = shelter.len() - 2;
+        for x in 0..shelter[0].len() {
+            if shelter[1][x] == b'@' {
+                starts.push((x, 1));
+            }
+            if shelter[exit_y][x] == b'S' {
+                distances[exit_y][x] = 0;
+                queue.push_back((x, exit_y));
+            }
+        }
+
+        while let Some((x, y)) = queue.pop_front() {
+            let distance = distances[y][x];
+            for (dx, dy) in DIRECTIONS {
+                let nx = x.wrapping_add_signed(dx);
+                let ny = y.wrapping_add_signed(dy);
+                if shelter[ny][nx] != b'#' && distances[ny][nx] == u32::MAX {
+                    distances[ny][nx] = distance + 1;
+                    queue.push_back((nx, ny));
                 }
             }
         }
 
-        let directions: Vec<(i32, i32)> = vec![(1, 0), (-1, 0), (0, 1), (0, -1)];
+        let remaining = |&(x, y): &(usize, usize)| distances[y][x];
+        part1 *= starts.iter().map(remaining).sum::<u32>() as u64;
 
-        let mut region_total = 0;
+        let heuristic = |positions: &[(usize, usize)]| positions.iter().map(remaining).max().unwrap();
 
-        for start in starts {
-            let mut stack = VecDeque::new();
-            let mut visited: HashMap<(i32, i32), i32> = HashMap::new();
-            let mut best_distance = i32::MAX;
-            stack.push_back((0, start));
+        let mut score = heuristic(&starts);
+        let mut buckets = [Vec::new(), Vec::new(), Vec::new()];
+        let mut visited = HashMap::new();
+        buckets[0].push((0, starts));
 
-            while !stack.is_empty() {
-                let (distance, (x, y)) = stack.pop_front().unwrap();
-
-                if distance > best_distance {
-                    break;
-                }
-
-                if visited.contains_key(&(x, y)) && visited[&(x, y)] < distance {
-                    continue;
-                }
-
-                visited.insert((x, y), distance);
-
-                if shelter[y as usize][x as usize] == 'S' {
-                    best_distance = distance;
-                }
-
-                for (dx, dy) in &directions {
-                    let nx = x + dx;
-                    let ny = y + dy;
-
-                    if shelter[ny as usize][nx as usize] == '#' {
-                        continue;
-                    }
-
-                    stack.push_back((distance + 1, (nx, ny)));
-                }
+        let region_distance = loop {
+            if buckets[0].is_empty() {
+                let advance = buckets.iter().position(|b| !b.is_empty()).unwrap();
+                buckets.rotate_left(advance);
+                score += advance as u32;
             }
+            let (distance, positions) = buckets[0].pop().unwrap();
 
-            region_total += best_distance;
-        }
-
-        part1 *= region_total as u64;
-    }
-
-    for region in input.split("\n\n") {
-        let shelter: Vec<Vec<char>> = region
-            .lines()
-            .map(|r| r.chars().collect())
-            .collect();
-
-        let mut starts: Vec<(i32, i32)> = Vec::new();
-
-        for y in 0..shelter.len() {
-            for x in 0..shelter[0].len() {
-                if shelter[y][x] == '@' {
-                    starts.push((x as i32, y as i32));
-                }
-            }
-        }
-
-        let width = (shelter[shelter.len()-2].iter().position(|x| *x == 'S').unwrap()) as i32;
-        let height = (shelter.len() - 2) as i32;
-
-        fn distance(distance: i32, positions: &Vec<(i32, i32)>, width: i32, height: i32) -> i32 {
-            distance + positions.iter().map(|(x, y)| width - x + height - y).max().unwrap()
-        }
-
-        let directions: Vec<(i32, i32)> = vec![(1, 0), (-1, 0), (0, 1), (0, -1)];
-
-        let mut heap = BinaryHeap::new();
-        let mut visited: HashMap<Vec<(i32, i32)>, i32> = HashMap::new();
-        let mut best_distance = i32::MAX;
-        heap.push(Data::new(0, distance(0, &vec![(0, 0)], width, height), starts));
-
-        while !heap.is_empty() {
-            let data = heap.pop().unwrap();
-
-            if data.distance > best_distance {
-                break;
-            }
-
-            if visited.contains_key(&data.positions) && visited[&data.positions] <= data.distance {
+            if visited.get(&positions).is_some_and(|&best| best <= distance) {
                 continue;
             }
 
-            visited.insert(data.positions.clone(), data.distance);
-
-            if data.positions.iter().all(|(x, y)| shelter[*y as usize][*x as usize] == 'S') {
-                best_distance = data.distance;
-                continue;
+            if score == distance {
+                break distance;
             }
 
-            for (dx, dy) in &directions {
-                let mut new_pos = Vec::new();
+            for (dx, dy) in DIRECTIONS {
+                let mut new_pos = Vec::with_capacity(positions.len());
 
-                for (x, y) in &data.positions {
-                    let nx = x + dx;
-                    let ny = y + dy;
+                for &(x, y) in &positions {
+                    let nx = x.wrapping_add_signed(dx);
+                    let ny = y.wrapping_add_signed(dy);
 
-                    if shelter[ny as usize][nx as usize] != '#' {
-                        new_pos.push((nx, ny));
-                    } else {
-                        new_pos.push((*x, *y));
-                    }
+                    new_pos.push(match shelter[ny][nx] {
+                        b'#' => (x, y),
+                        _ => (nx, ny),
+                    });
                 }
 
-                let distance = distance(data.distance, &new_pos, width, height);
-                heap.push(Data::new(data.distance + 1, distance, new_pos));
+                let next_score = distance + 1 + heuristic(&new_pos);
+                buckets[(next_score - score) as usize].push((distance + 1, new_pos));
             }
-        }
 
-        part2 *= best_distance as u64;
+            visited.insert(positions, distance);
+        };
+
+        part2 *= region_distance as u64;
     }
 
     (part1, part2)
