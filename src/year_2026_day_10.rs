@@ -1,6 +1,11 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashSet;
 
 const DIRECTIONS: [(isize, isize); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+struct Tile {
+    distance: u32,
+    next: [usize; 4],
+}
 
 pub fn run(input: &str) -> (u64, u64) {
     let mut part1 = 1;
@@ -8,43 +13,63 @@ pub fn run(input: &str) -> (u64, u64) {
 
     for region in input.split("\n\n") {
         let shelter: Vec<&[u8]> = region.lines().map(str::as_bytes).collect();
-
-        let mut starts = Vec::new();
-        let mut distances = vec![vec![u32::MAX; shelter[0].len()]; shelter.len()];
-        let mut queue = VecDeque::new();
-
         let exit_y = shelter.len() - 2;
-        for x in 0..shelter[0].len() {
-            if shelter[1][x] == b'@' {
-                starts.push((x, 1));
-            }
-            if shelter[exit_y][x] == b'S' {
-                distances[exit_y][x] = 0;
-                queue.push_back((x, exit_y));
-            }
-        }
+        let mut ids = vec![vec![usize::MAX; shelter[0].len()]; shelter.len()];
+        let mut mazes = Vec::new();
+        let mut starts = Vec::new();
 
-        while let Some((x, y)) = queue.pop_front() {
-            let distance = distances[y][x];
-            for (dx, dy) in DIRECTIONS {
-                let nx = x.wrapping_add_signed(dx);
-                let ny = y.wrapping_add_signed(dy);
-                if shelter[ny][nx] != b'#' && distances[ny][nx] == u32::MAX {
-                    distances[ny][nx] = distance + 1;
-                    queue.push_back((nx, ny));
+        for (x, &tile) in shelter[exit_y].iter().enumerate() {
+            if tile != b'S' {
+                continue;
+            }
+
+            let mut maze = Vec::new();
+            let mut queue = vec![(x, exit_y, 0)];
+            ids[exit_y][x] = 0;
+            let mut id = 0;
+            while id < queue.len() {
+                let (x, y, distance) = queue[id];
+                if shelter[y][x] == b'@' {
+                    starts.push(id);
                 }
+
+                let next = DIRECTIONS.map(|(dx, dy)| {
+                    let nx = x.wrapping_add_signed(dx);
+                    let ny = y.wrapping_add_signed(dy);
+                    if shelter[ny][nx] == b'#' {
+                        return id;
+                    }
+                    if ids[ny][nx] == usize::MAX {
+                        ids[ny][nx] = queue.len();
+                        queue.push((nx, ny, distance + 1));
+                    }
+                    ids[ny][nx]
+                });
+                maze.push(Tile { distance, next });
+                id += 1;
             }
+            mazes.push(maze);
         }
 
-        let remaining = |&(x, y): &(usize, usize)| distances[y][x];
-        part1 *= starts.iter().map(remaining).sum::<u32>() as u64;
+        let max_id = mazes.iter().map(Vec::len).max().unwrap() - 1;
+        let bits = (usize::BITS - max_id.leading_zeros()) as usize;
+        assert!(bits * mazes.len() <= 64, "robot positions exceed 64 bits");
+        let mask = (1u64 << bits) - 1;
 
-        let heuristic = |positions: &[(usize, usize)]| positions.iter().map(remaining).max().unwrap();
+        let mut start = 0u64;
+        let mut score = 0;
+        let mut total = 0;
+        for (robot, &id) in starts.iter().enumerate() {
+            start |= (id as u64) << (robot * bits);
+            let distance = mazes[robot][id].distance;
+            total += distance;
+            score = score.max(distance);
+        }
+        part1 *= total as u64;
 
-        let mut score = heuristic(&starts);
         let mut buckets = [Vec::new(), Vec::new(), Vec::new()];
-        let mut visited = HashMap::new();
-        buckets[0].push((0, starts));
+        let mut visited = HashSet::new();
+        buckets[0].push((0, start));
 
         let region_distance = loop {
             if buckets[0].is_empty() {
@@ -54,32 +79,29 @@ pub fn run(input: &str) -> (u64, u64) {
             }
             let (distance, positions) = buckets[0].pop().unwrap();
 
-            if visited.get(&positions).is_some_and(|&best| best <= distance) {
+            if !visited.insert(positions) {
                 continue;
             }
 
-            if score == distance {
+            if positions == 0 {
                 break distance;
             }
 
-            for (dx, dy) in DIRECTIONS {
-                let mut new_pos = Vec::with_capacity(positions.len());
-
-                for &(x, y) in &positions {
-                    let nx = x.wrapping_add_signed(dx);
-                    let ny = y.wrapping_add_signed(dy);
-
-                    new_pos.push(match shelter[ny][nx] {
-                        b'#' => (x, y),
-                        _ => (nx, ny),
-                    });
+            // Decode each robot once and build all four broadcasts together.
+            let mut successors = [(0u64, 0u32); 4];
+            for (robot, maze) in mazes.iter().enumerate() {
+                let shift = robot * bits;
+                let id = ((positions >> shift) & mask) as usize;
+                for ((state, heuristic), next) in successors.iter_mut().zip(maze[id].next) {
+                    *state |= (next as u64) << shift;
+                    *heuristic = (*heuristic).max(maze[next].distance);
                 }
-
-                let next_score = distance + 1 + heuristic(&new_pos);
-                buckets[(next_score - score) as usize].push((distance + 1, new_pos));
             }
 
-            visited.insert(positions, distance);
+            for (state, heuristic) in successors {
+                let next_score = distance + 1 + heuristic;
+                buckets[(next_score - score) as usize].push((distance + 1, state));
+            }
         };
 
         part2 *= region_distance as u64;
@@ -164,3 +186,5 @@ mod tests {
         assert_eq!(part2, 1094862744);
     }
 }
+
+
