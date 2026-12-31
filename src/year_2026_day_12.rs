@@ -1,233 +1,186 @@
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Direction {
-    Left,
-    Right,
-    Top,
-    Bottom
+const LEFT: usize = 0;
+const RIGHT: usize = 1;
+const TOP: usize = 2;
+const BOTTOM: usize = 3;
+const DIRECTIONS: [usize; 4] = [LEFT, RIGHT, TOP, BOTTOM];
+
+type Door = ((usize, usize), usize);
+type RoomCosts = [[u64; 4]; 4];
+type LevelCosts = [RoomCosts; 128];
+
+fn door_positions(size: usize) -> [(usize, usize); 4] {
+    let middle = size / 2;
+    [
+        (0       , middle  ),
+        (size - 1, middle  ),
+        (middle  , 0       ),
+        (middle  , size - 1),
+    ]
 }
 
-fn bfs(start: (isize, isize), end: (isize, isize), map: &Vec<Vec<char>>) -> u64 {
-    let mut stack = VecDeque::new();
-    stack.push_back((start, 0));
+fn neighbor((x, y): (usize, usize), direction: usize, size: usize) -> Option<Door> {
+    match direction {
+        LEFT   if x > 0        => Some(((x - 1, y), RIGHT)),
+        RIGHT  if x + 1 < size => Some(((x + 1, y), LEFT)),
+        TOP    if y > 0        => Some(((x, y - 1), BOTTOM)),
+        BOTTOM if y + 1 < size => Some(((x, y + 1), TOP)),
+        _ => None,
+    }
+}
 
-    let directions = vec![(1, 0), (-1, 0), (0, 1), (0, -1)];
-    let mut visited = HashSet::new();
+fn bfs(start: (usize, usize), end: (usize, usize), map: &[&[u8]]) -> u64 {
+    let size = map.len();
+    let mut visited = vec![false; size * size];
+    visited[start.1 * size + start.0] = true;
 
-    while !stack.is_empty() {
-        let ((x, y), cost) = stack.pop_front().unwrap();
-
-        if (x, y) == end {
+    let mut queue = vec![(start, 0)];
+    let mut id = 0;
+    while id < queue.len() {
+        let (position, cost) = queue[id];
+        id += 1;
+        if position == end {
             return cost;
         }
 
-        if visited.contains(&(x, y)) {
-            continue;
-        }
-
-        visited.insert((x, y));
-
-        for (dx, dy) in &directions {
-            let nx = x + dx;
-            let ny = y + dy;
-            
-            // Bounds check
-            if nx < 0 || ny < 0 || nx >= map.len() as isize || ny >= map.len() as isize {
+        for direction in DIRECTIONS {
+            let Some(((x, y), _)) = neighbor(position, direction, size) else {
                 continue;
+            };
+            let index = y * size + x;
+            if !visited[index] && map[y][x] != b'#' {
+                visited[index] = true;
+                queue.push(((x, y), cost + 1));
             }
-
-            if map[ny as usize][nx as usize] == '#' {
-                continue;
-            }
-
-            stack.push_back(((nx, ny), cost+1));
         }
     }
-    
+
     u64::MAX
 }
 
-fn dir_to_coords(dir: Direction, maplen: usize) -> (isize, isize) {
-    let index = (maplen / 2) as isize;
-    match dir {
-        Direction::Left => (0, index),
-        Direction::Right => (maplen as isize - 1, index),
-        Direction::Top => (index, 0),
-        Direction::Bottom => (index, maplen as isize - 1)
-    }
-}
+fn dijkstra(from: usize, targets: &[usize], map: &[&[u8]], level_costs: &LevelCosts) -> [u64; 4] {
+    let size = map.len();
+    let doors = door_positions(size);
+    let start = (doors[from], from);
+    let mut heap = BinaryHeap::from([(Reverse(0), start)]);
+    let mut distances = vec![[u64::MAX; 4]; size * size];
+    let (x, y) = doors[from];
+    distances[y * size + x][from] = 0;
+    let mut remaining = targets.len();
 
-fn direction_mundane_costs(map: &Vec<Vec<char>>) -> HashMap<Direction, HashMap<Direction, u64>> {
-    let mut costs = HashMap::new(); 
-
-    let directions = vec![Direction::Left, Direction::Right, Direction::Top, Direction::Bottom];
-
-    for start_dir in &directions {
-        let start = dir_to_coords(*start_dir, map.len());
-        let mut direction_costs = HashMap::new();
-
-        for end_dir in &directions {
-            let end = dir_to_coords(*end_dir, map.len());
-            let cost = bfs(start, end, map);
-            direction_costs.insert(*end_dir, cost);
+    while let Some((Reverse(score), (position, direction))) = heap.pop() {
+        let (x, y) = position;
+        if score > distances[y * size + x][direction] {
+            continue;
         }
 
-        costs.insert(*start_dir, direction_costs);
+        if position == doors[direction] && (position, direction) != start {
+            remaining -= 1;
+            if remaining == 0 {
+                break;
+            }
+
+            continue;
+        }
+
+        let mut relax = |next: Door, new_score: u64| {
+            let ((nx, ny), dir) = next;
+            let best = &mut distances[ny * size + nx][dir];
+            if new_score < *best {
+                *best = new_score;
+                heap.push((Reverse(new_score), next));
+            }
+        };
+
+        let costs = &level_costs[map[y][x] as usize];
+        for exit in DIRECTIONS {
+            if exit == direction {
+                continue;
+            }
+
+            let cost = costs[direction][exit];
+            if cost == u64::MAX {
+                continue;
+            }
+
+            let exit_score = score + cost;
+            if let Some(next) = neighbor(position, exit, size) {
+                relax(next, exit_score + 1);
+            } else if position == doors[exit] && targets.contains(&exit) {
+                relax((position, exit), exit_score);
+            }
+        }
     }
-    
+
+    DIRECTIONS.map(|to| {
+        let (x, y) = doors[to];
+        distances[y * size + x][to]
+    })
+}
+
+fn mundane_costs(map: &[&[u8]]) -> RoomCosts {
+    let doors = door_positions(map.len());
+    let mut costs = [[u64::MAX; 4]; 4];
+
+    for from in DIRECTIONS {
+        for to in DIRECTIONS {
+            costs[from][to] = bfs(doors[from], doors[to], map);
+        }
+    }
+
     costs
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct Data {
-    position: (isize, isize),
-    direction: Direction,
-    score: u64
-}
+fn recursive_costs(map: &[&[u8]], level_costs: &LevelCosts) -> RoomCosts {
+    let mut costs = [[0; 4]; 4];
 
-impl Data {
-    fn new(position: (isize, isize), direction: Direction, score: u64) -> Self {
-        Self { position, direction, score } 
-    }
-}
+    for from in 0..3 {
+        let targets = &DIRECTIONS[from + 1..];
+        let distances = dijkstra(from, targets, map, level_costs);
 
-impl Ord for Data {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.score.cmp(&other.score).reverse()
-    }
-}
-
-impl PartialOrd for Data {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.score.partial_cmp(&other.score)?.reverse())
-    }
-}
-
-fn dijkstra(start: ((isize, isize), Direction), end: ((isize, isize), Direction), map: &Vec<Vec<char>>, level_costs: &HashMap<char, HashMap<Direction, HashMap<Direction, u64>>>) -> u64 {
-    let directions = vec![Direction::Left, Direction::Right, Direction::Top, Direction::Bottom];
-
-    let mut heap = BinaryHeap::new();
-    let mut visited: HashMap<((isize, isize), Direction), u64> = HashMap::new();
-    let mut best_score = u64::MAX;
-    heap.push(Data::new(start.0, start.1, 0));
-
-    while !heap.is_empty() {
-        let data = heap.pop().unwrap();
-
-        if data.score > best_score {
-            break;
+        for &to in targets {
+            costs[from][to] = distances[to];
+            costs[to][from] = distances[to];
         }
-
-        if visited.contains_key(&(data.position, data.direction)) && visited[&(data.position, data.direction)] <= data.score {
-            continue;
-        }
-
-        visited.insert((data.position.clone(), data.direction), data.score);
-
-        if data.position == end.0 && data.direction == end.1 {
-            best_score = data.score;
-            continue;
-        }
-
-        let (x, y) = data.position;
-        let current_room = map[y as usize][x as usize];
-
-        for dir in &directions {
-            if *dir == data.direction {
-                continue;
-            }
-
-            let cost = level_costs.get(&current_room).unwrap().get(&data.direction).unwrap().get(&dir).unwrap();
-
-            if *cost == u64::MAX {
-                continue;
-            }
-
-            let new_cost = cost + data.score;
-
-            heap.push(Data::new(data.position, *dir, new_cost));
-        }
-
-        // Crossing maps
-        let (dx, dy, new_dir) = match data.direction {
-            Direction::Left => (-1, 0, Direction::Right),
-            Direction::Right => (1, 0, Direction::Left),
-            Direction::Top => (0, -1, Direction::Bottom),
-            Direction::Bottom => (0, 1, Direction::Top)
-        };
-        
-        let nx = x + dx;
-        let ny = y + dy;
-        if nx < 0 || ny < 0 || nx >= map.len() as isize || ny >= map.len() as isize {
-            continue;
-        }
-        heap.push(Data::new((nx, ny), new_dir, data.score + 1));
     }
 
-    best_score
-}
-
-fn direction_recursive_costs(map: &Vec<Vec<char>>, level_costs: &HashMap<char, HashMap<Direction, HashMap<Direction, u64>>>) -> HashMap<Direction, HashMap<Direction, u64>> {
-    let mut costs = HashMap::new(); 
-
-    let directions = vec![Direction::Left, Direction::Right, Direction::Top, Direction::Bottom];
-
-    for start_dir in &directions {
-        let start = (dir_to_coords(*start_dir, map.len()), *start_dir);
-        let mut direction_costs = HashMap::new();
-
-        for end_dir in &directions {
-            let end = (dir_to_coords(*end_dir, map.len()), *end_dir);
-            let cost = dijkstra(start, end, map, level_costs);
-            direction_costs.insert(*end_dir, cost);
-        }
-
-        costs.insert(*start_dir, direction_costs);
-    }
-    
     costs
 }
 
 pub fn run(input: &str) -> (u64, Option<u64>) {
-    let mut rooms = HashMap::new();
+    let mut rooms = Vec::new();
+    let mut costs = [[[u64::MAX; 4]; 4]; 128];
 
     for room in input.split("\n\n\n") {
-        let groups: Vec<&str> = room.split("\n\n").collect();
+        let (header, maps) = room.split_once("\n\n").unwrap();
+        let (recursive, mundane) = maps.split_once("\n\n").unwrap();
 
-        let room_name_chars = &groups[0].chars().collect::<Vec<char>>();
-        let room_name = room_name_chars[6];
-        let recursion: Vec<Vec<char>> = groups[1].split_whitespace().map(|x| x.chars().collect()).collect();
-        let mundane: Vec<Vec<char>> = groups[2].split_whitespace().map(|x| x.chars().collect()).collect();
+        let name = header.as_bytes()[6] as usize;
+        let recursive: Vec<_> = recursive.lines().map(str::as_bytes).collect();
+        let mundane: Vec<_> = mundane.lines().map(str::as_bytes).collect();
 
-        rooms.insert(room_name, (recursion, mundane));
+        costs[name] = mundane_costs(&mundane);
+        rooms.push((name, recursive));
     }
 
-    let mut cost: HashMap<usize, HashMap<char, HashMap<Direction, HashMap<Direction, u64>>>> = HashMap::new();
-
-    for level in 0..10 {  // TODO technically only need first 8, only one we need on last level is room T
-        let mut room_costs = HashMap::new();
-
-        for (room, (recursive, mundane)) in rooms.iter() {
-            if level == 0 {
-                // Mundane 
-                let direction_costs = direction_mundane_costs(mundane);
-                room_costs.insert(*room, direction_costs);
-            } else {
-                // Recursive
-                // Use level-1 in cost lookup
-                let inner_level_costs = cost.get(&(level-1)).unwrap();
-                let direction_costs = direction_recursive_costs(recursive, inner_level_costs);
-                room_costs.insert(*room, direction_costs);
-            }
+    for _ in 0..8 {
+        let mut next = [[[u64::MAX; 4]; 4]; 128];
+        for (name, recursive) in &rooms {
+            next[*name] = recursive_costs(recursive, &costs);
         }
-
-        cost.insert(level, room_costs);
+        costs = next;
     }
 
-    let part1 = cost.get(&9).unwrap().get(&'T').unwrap().get(&Direction::Left).unwrap().get(&Direction::Right).unwrap();
+    let (_, workshop) = rooms
+        .iter()
+        .find(|(name, _)| *name == b'T' as usize)
+        .unwrap();
 
-    (*part1, None)
+    let part1 = dijkstra(LEFT, &[RIGHT], workshop, &costs)[RIGHT];
+
+    (part1, None)
 }
 
 #[cfg(test)]
