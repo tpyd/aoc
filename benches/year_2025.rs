@@ -1,49 +1,39 @@
 use aoc::utils::read_input;
-use aoc::year_2025_day_01;
-use aoc::year_2025_day_02;
-use aoc::year_2025_day_03;
-use aoc::year_2025_day_04;
-use aoc::year_2025_day_05;
-use aoc::year_2025_day_06;
-use aoc::year_2025_day_07;
-use aoc::year_2025_day_08;
-use aoc::year_2025_day_09;
-use aoc::year_2025_day_10;
-use aoc::year_2025_day_11;
-use aoc::year_2025_day_12;
 use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 
 fn bench_year_2025(c: &mut Criterion) {
     let mut group = c.benchmark_group("year_2025");
-    let input_day_1 = read_input(2025, 1);
-    let input_day_2 = read_input(2025, 2);
-    let input_day_3 = read_input(2025, 3);
-    let input_day_4 = read_input(2025, 4);
-    let input_day_5 = read_input(2025, 5);
-    let input_day_6 = read_input(2025, 6);
-    let input_day_7 = read_input(2025, 7);
-    let input_day_8 = read_input(2025, 8);
-    let input_day_9 = read_input(2025, 9);
-    let input_day_10 = read_input(2025, 10);
-    let input_day_11 = read_input(2025, 11);
-    let input_day_12 = read_input(2025, 12);
 
-    group.bench_function("solve_2025", |b| {
-        b.iter(|| {
-            std::hint::black_box(year_2025_day_01::run(&input_day_1));      
-            std::hint::black_box(year_2025_day_02::run(&input_day_2));      
-            std::hint::black_box(year_2025_day_03::run(&input_day_3));      
-            std::hint::black_box(year_2025_day_04::run(&input_day_4));      
-            std::hint::black_box(year_2025_day_05::run(&input_day_5));      
-            std::hint::black_box(year_2025_day_06::run(&input_day_6));      
-            std::hint::black_box(year_2025_day_07::run(&input_day_7));      
-            std::hint::black_box(year_2025_day_08::run(&input_day_8));      
-            std::hint::black_box(year_2025_day_09::run(&input_day_9));      
-            std::hint::black_box(year_2025_day_10::run(&input_day_10));      
-            std::hint::black_box(year_2025_day_11::run(&input_day_11));      
-            std::hint::black_box(year_2025_day_12::run(&input_day_12));      
-        });
-    });
+    macro_rules! bench_days {
+        ($($day:ident: $number:literal => $module:ident),+ $(,)?) => {
+            $(
+                let $day = read_input(2025, $number);
+                group.bench_function(stringify!($day), |b| b.iter(|| aoc::$module::run(&$day)));
+            )+
+
+            group.bench_function("solve_2025", |b| {
+                b.iter(|| {
+                    $(black_box(aoc::$module::run(&$day));)+
+                });
+            });
+        };
+    }
+
+    bench_days! {
+        day_01: 1 => year_2025_day_01,
+        day_02: 2 => year_2025_day_02,
+        day_03: 3 => year_2025_day_03,
+        day_04: 4 => year_2025_day_04,
+        day_05: 5 => year_2025_day_05,
+        day_06: 6 => year_2025_day_06,
+        day_07: 7 => year_2025_day_07,
+        day_08: 8 => year_2025_day_08,
+        day_09: 9 => year_2025_day_09,
+        day_10: 10 => year_2025_day_10,
+        day_11: 11 => year_2025_day_11,
+        day_12: 12 => year_2025_day_12,
+    }
 
     group.finish();
 }

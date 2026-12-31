@@ -53,7 +53,6 @@ pub fn run(input: &str) -> (u64, u64) {
 
         let max_id = mazes.iter().map(Vec::len).max().unwrap() - 1;
         let bits = (usize::BITS - max_id.leading_zeros()) as usize;
-        assert!(bits * mazes.len() <= 64, "robot positions exceed 64 bits");
         let mask = (1u64 << bits) - 1;
 
         let mut start = 0u64;
@@ -87,7 +86,6 @@ pub fn run(input: &str) -> (u64, u64) {
                 break distance;
             }
 
-            // Decode each robot once and build all four broadcasts together.
             let mut successors = [(0u64, 0u32); 4];
             for (robot, maze) in mazes.iter().enumerate() {
                 let shift = robot * bits;
@@ -186,5 +184,3 @@ mod tests {
         assert_eq!(part2, 1094862744);
     }
 }
-
-
