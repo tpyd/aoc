@@ -203,7 +203,6 @@ pub fn run(input: &str) -> (u64, Option<u64>) {
         rooms.insert(room_name, (recursion, mundane));
     }
 
-    // dbg!(&rooms);
     let mut cost: HashMap<usize, HashMap<char, HashMap<Direction, HashMap<Direction, u64>>>> = HashMap::new();
 
     for level in 0..10 {  // TODO technically only need first 8, only one we need on last level is room T
@@ -226,13 +225,7 @@ pub fn run(input: &str) -> (u64, Option<u64>) {
         cost.insert(level, room_costs);
     }
 
-    // dbg!(&cost);
-
-    // let t_room = &rooms.get(&'T').unwrap().0;
-    // let map_size = t_room.len() as isize;
-    // let index = map_size / 2;
     let part1 = cost.get(&9).unwrap().get(&'T').unwrap().get(&Direction::Left).unwrap().get(&Direction::Right).unwrap();
-    // let part1 = dijkstra(((0, index), Direction::Left), ((map_size-1, index), Direction::Right), &t_room, level_costs);
 
     (*part1, None)
 }

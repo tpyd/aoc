@@ -1,32 +1,5 @@
 mod utils;
-mod year_2015_day_01;
-mod year_2015_day_02;
-mod year_2015_day_03;
-mod year_2015_day_04;
-mod year_2025_day_01;
-mod year_2025_day_02;
-mod year_2025_day_03;
-mod year_2025_day_04;
-mod year_2025_day_05;
-mod year_2025_day_06;
-mod year_2025_day_07;
-mod year_2025_day_08;
-mod year_2025_day_09;
-mod year_2025_day_10;
-mod year_2025_day_11;
-mod year_2025_day_12;
-mod year_2026_day_01;
-mod year_2026_day_02;
-mod year_2026_day_03;
-mod year_2026_day_04;
-mod year_2026_day_05;
-mod year_2026_day_06;
-mod year_2026_day_07;
-mod year_2026_day_08;
-mod year_2026_day_09;
-mod year_2026_day_10;
-mod year_2026_day_11;
-mod year_2026_day_12;
+use aoc::*;
 
 fn print_solution<T: std::fmt::Debug, U: std::fmt::Debug>(solution: (T, U)) {
     let (part1, part2) = solution;
