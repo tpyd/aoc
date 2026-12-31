@@ -1,374 +1,135 @@
-use std::collections::HashSet;
+const UP: u8 = 1;
+const RIGHT: u8 = 2;
+const DOWN: u8 = 4;
+const LEFT: u8 = 8;
+const ALL: u8 = UP | RIGHT | DOWN | LEFT;
 
-fn fill_cell(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> bool {
-    let left = grid.get(y).and_then(|row| row.get(x.wrapping_sub(1))).unwrap_or(&'#');
-    let top = grid.get(y.wrapping_sub(1)).and_then(|row| row.get(x)).unwrap_or(&'#');
-    let right = grid.get(y).and_then(|row| row.get(x+1)).unwrap_or(&'#');
-    let bottom = grid.get(y+1).and_then(|row| row.get(x)).unwrap_or(&'#');
+const BLOCK: u8 = 0;
+const DOT: u8 = 1 << 4;
 
-    let new_char = match (left, top, right, bottom) {
-        ('#', '#', _, _) => 'F',
-        ('#', '-', _, _) => 'F',
-        ('#', 'L', _, _) => 'F',
-        ('#', 'J', _, _) => 'F',
-        ('|', '#', _, _) => 'F',
-        ('|', '-', _, _) => 'F',
-        ('|', 'L', _, _) => 'F',
-        ('|', 'J', _, _) => 'F',
-        ('7', '#', _, _) => 'F',
-        ('7', '-', _, _) => 'F',
-        ('7', 'L', _, _) => 'F',
-        ('7', 'J', _, _) => 'F',
-        ('J', '#', _, _) => 'F',
-        ('J', '-', _, _) => 'F',
-        ('J', 'L', _, _) => 'F',
-        ('J', 'J', _, _) => 'F',
+const VERTICAL: u8 = UP | DOWN;
+const HORIZONTAL: u8 = LEFT | RIGHT;
+const DOWN_RIGHT: u8 = DOWN | RIGHT;
+const DOWN_LEFT: u8 = DOWN | LEFT;
+const UP_RIGHT: u8 = UP | RIGHT;
+const UP_LEFT: u8 = UP | LEFT;
 
-        ('#', _, '#', _) => '|',
-        ('#', _, '|', _) => '|',
-        ('#', _, 'F', _) => '|',
-        ('#', _, 'L', _) => '|',
-        ('|', _, '#', _) => '|',
-        ('|', _, '|', _) => '|',
-        ('|', _, 'F', _) => '|',
-        ('|', _, 'L', _) => '|',
-        ('7', _, '#', _) => '|',
-        ('7', _, '|', _) => '|',
-        ('7', _, 'F', _) => '|',
-        ('7', _, 'L', _) => '|',
-        ('J', _, '#', _) => '|',
-        ('J', _, '|', _) => '|',
-        ('J', _, 'F', _) => '|',
-        ('J', _, 'L', _) => '|',
-
-        ('#', _, _, '#') => 'L',
-        ('#', _, _, '-') => 'L',
-        ('#', _, _, 'F') => 'L',
-        ('#', _, _, '7') => 'L',
-        ('|', _, _, '#') => 'L',
-        ('|', _, _, '-') => 'L',
-        ('|', _, _, 'F') => 'L',
-        ('|', _, _, '7') => 'L',
-        ('7', _, _, '#') => 'L',
-        ('7', _, _, '-') => 'L',
-        ('7', _, _, 'F') => 'L',
-        ('7', _, _, '7') => 'L',
-        ('J', _, _, '#') => 'L',
-        ('J', _, _, '-') => 'L',
-        ('J', _, _, 'F') => 'L',
-        ('J', _, _, '7') => 'L',
-
-        (_, '#', '#', _) => '7',
-        (_, '#', '|', _) => '7',
-        (_, '#', 'F', _) => '7',
-        (_, '#', 'L', _) => '7',
-        (_, '-', '#', _) => '7',
-        (_, '-', '|', _) => '7',
-        (_, '-', 'F', _) => '7',
-        (_, '-', 'L', _) => '7',
-        (_, 'L', '#', _) => '7',
-        (_, 'L', '|', _) => '7',
-        (_, 'L', 'F', _) => '7',
-        (_, 'L', 'L', _) => '7',
-        (_, 'J', '#', _) => '7',
-        (_, 'J', '|', _) => '7',
-        (_, 'J', 'F', _) => '7',
-        (_, 'J', 'L', _) => '7',
-
-        (_, '#', _, '#') => '-',
-        (_, '#', _, '-') => '-',
-        (_, '#', _, 'F') => '-',
-        (_, '#', _, '7') => '-',
-        (_, '-', _, '#') => '-',
-        (_, '-', _, '-') => '-',
-        (_, '-', _, 'F') => '-',
-        (_, '-', _, '7') => '-',
-        (_, 'L', _, '#') => '-',
-        (_, 'L', _, '-') => '-',
-        (_, 'L', _, 'F') => '-',
-        (_, 'L', _, '7') => '-',
-        (_, 'J', _, '#') => '-',
-        (_, 'J', _, '-') => '-',
-        (_, 'J', _, 'F') => '-',
-        (_, 'J', _, '7') => '-',
-
-        (_, _, '#', '#') => 'J',
-        (_, _, '#', '-') => 'J',
-        (_, _, '#', 'F') => 'J',
-        (_, _, '#', '7') => 'J',
-        (_, _, '|', '#') => 'J',
-        (_, _, '|', '-') => 'J',
-        (_, _, '|', 'F') => 'J',
-        (_, _, '|', '7') => 'J',
-        (_, _, 'F', '#') => 'J',
-        (_, _, 'F', '-') => 'J',
-        (_, _, 'F', 'F') => 'J',
-        (_, _, 'F', '7') => 'J',
-        (_, _, 'L', '#') => 'J',
-        (_, _, 'L', '-') => 'J',
-        (_, _, 'L', 'F') => 'J',
-        (_, _, 'L', '7') => 'J',
-
-        (_, '|', _, '|') => '|', 
-        (_, '|', _, 'J') => '|', 
-        (_, '|', _, 'L') => '|', 
-        (_, 'F', _, '|') => '|', 
-        (_, 'F', _, 'J') => '|', 
-        (_, 'F', _, 'L') => '|', 
-        (_, '7', _, '|') => '|', 
-        (_, '7', _, 'J') => '|', 
-        (_, '7', _, 'L') => '|', 
-
-        ('-', _, '-', _) => '-',
-        ('-', _, '7', _) => '-',
-        ('-', _, 'J', _) => '-',
-        ('F', _, '-', _) => '-',
-        ('F', _, '7', _) => '-',
-        ('F', _, 'J', _) => '-',
-        ('L', _, '-', _) => '-',
-        ('L', _, '7', _) => '-',
-        ('L', _, 'J', _) => '-',
-
-        (_, _, '-', '|') => 'F', 
-        (_, _, '-', 'L') => 'F', 
-        (_, _, '-', 'J') => 'F', 
-        (_, _, '7', '|') => 'F', 
-        (_, _, '7', 'L') => 'F', 
-        (_, _, '7', 'J') => 'F', 
-        (_, _, 'J', '|') => 'F', 
-        (_, _, 'J', 'L') => 'F', 
-        (_, _, 'J', 'J') => 'F', 
-
-        ('-', _, _, '|') => '7', 
-        ('-', _, _, 'L') => '7', 
-        ('-', _, _, 'J') => '7', 
-        ('F', _, _, '|') => '7', 
-        ('F', _, _, 'L') => '7', 
-        ('F', _, _, 'J') => '7', 
-        ('L', _, _, '|') => '7', 
-        ('L', _, _, 'L') => '7', 
-        ('L', _, _, 'J') => '7', 
-
-        (_, '|', '-', _) => 'L', 
-        (_, '|', '7', _) => 'L', 
-        (_, '|', 'J', _) => 'L', 
-        (_, 'F', '-', _) => 'L', 
-        (_, 'F', '7', _) => 'L', 
-        (_, 'F', 'J', _) => 'L', 
-        (_, '7', '-', _) => 'L', 
-        (_, '7', '7', _) => 'L', 
-        (_, '7', 'J', _) => 'L', 
-
-        ('-', '|', _, _) => 'J', 
-        ('-', 'F', _, _) => 'J', 
-        ('-', '7', _, _) => 'J', 
-        ('F', '|', _, _) => 'J', 
-        ('F', 'F', _, _) => 'J', 
-        ('F', '7', _, _) => 'J', 
-        ('L', '|', _, _) => 'J', 
-        ('L', 'F', _, _) => 'J', 
-        ('L', '7', _, _) => 'J',
-
-        _ => '.'
-    };
-
-    grid[y][x] = new_char;
-    new_char != '.'
-}
-
-fn fill_grid(grid: &mut Vec<Vec<char>>) {
-    let mut grid_changed = true;
-
-    while grid_changed {
-        grid_changed = false;
-
-        for y in 0..grid.len() {
-            for x in 0..grid[0].len() {
-                if grid[y][x] != '.' {
-                    continue;
-                }
-                let changed = fill_cell(x, y, grid);
-                if changed {
-                    grid_changed = true;
-                }
-            }
-        }
+fn parse_tile(tile: u8) -> u8 {
+    match tile {
+        b'#' => BLOCK,
+        b'.' => DOT,
+        b'|' => VERTICAL,
+        b'-' => HORIZONTAL,
+        b'F' => DOWN_RIGHT,
+        b'7' => DOWN_LEFT,
+        b'L' => UP_RIGHT,
+        b'J' => UP_LEFT,
+        _ => unreachable!(),
     }
 }
 
-fn find_dot_group(x: usize, y: usize, grid: &mut Vec<Vec<char>>) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
-    // Find all dots
-    let mut stack = vec![(x, y)];
-    let mut dots = Vec::new();
-    let mut edges = Vec::new();
-    let mut visited: HashSet<(usize, usize)> = HashSet::new();
-
-    while !stack.is_empty() {
-        let (x, y) = stack.pop().unwrap();
-
-        let left = grid.get(y).and_then(|row| row.get(x.wrapping_sub(1))).unwrap_or(&'#').clone();
-        let top = grid.get(y.wrapping_sub(1)).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
-        let right = grid.get(y).and_then(|row| row.get(x+1)).unwrap_or(&'#').clone();
-        let bottom = grid.get(y+1).and_then(|row| row.get(x)).unwrap_or(&'#').clone();
-
-        if top == '.' {
-            if !visited.contains(&(x, y-1)) {
-                stack.push((x, y-1));
-                dots.push((x, y-1));
-                visited.insert((x, y-1));
-            }
-        }
-        if bottom == '.' {
-            if !visited.contains(&(x, y+1)) {
-                stack.push((x, y+1));
-                dots.push((x, y+1));
-                visited.insert((x, y+1));
-            }
-        }
-        if left == '.' {
-            if !visited.contains(&(x-1, y)) {
-                stack.push((x-1, y));
-                dots.push((x-1, y));
-                visited.insert((x-1, y));
-            }
-        }
-        if right == '.' {
-            if !visited.contains(&(x+1, y)) {
-                stack.push((x+1, y));
-                dots.push((x+1, y));
-                visited.insert((x+1, y));
-            }
-        }
-
-        if top == 'F' || top == '|' || top == '7' {
-            let cord = (x, y-1);
-            if !edges.contains(&cord) {
-                edges.push(cord);
-            }
-        }
-        if bottom == '|' || bottom == 'L' || bottom == 'J' {
-            let cord = (x, y+1);
-            if !edges.contains(&cord) {
-                edges.push(cord);
-            }
-        }
-        if left == '-' || left == 'F' || left == 'L' {
-            let cord = (x-1, y);
-            if !edges.contains(&cord) {
-                edges.push(cord);
-            }
-        }
-        if right == '-' || right == 'J' || right == '7' {
-            let cord = (x+1, y);
-            if !edges.contains(&cord) {
-                edges.push(cord);
-            }
-        }
-    }
-
-    return (dots, edges);
-}
-
-fn edge_endings(edge: (usize, usize), grid: &mut Vec<Vec<char>>) -> Vec<(usize, usize)> {
-    let mut visited = HashSet::new();
-    let mut endings = Vec::new();
-
-    let mut stack: Vec<(usize, usize)> = Vec::new();
-    stack.push(edge);
-
-    while !stack.is_empty() {
-        let (x, y) = stack.pop().unwrap();
-        let current_trace = grid[y][x];
-        
-        let ((n1x, n1y), (n2x, n2y)) = match current_trace {
-            '-' => ((x.wrapping_sub(1), y), (x.wrapping_add(1), y)),
-            '|' => ((x, y.wrapping_sub(1)), (x, y.wrapping_add(1))),
-            'F' => ((x, y.wrapping_add(1)), (x.wrapping_add(1), y)),
-            'L' => ((x, y.wrapping_sub(1)), (x.wrapping_add(1), y)),
-            '7' => ((x.wrapping_sub(1), y), (x, y.wrapping_add(1))),
-            'J' => ((x.wrapping_sub(1), y), (x, y.wrapping_sub(1))),
-            _ => unreachable!()
+fn other_end(mut x: usize, mut y: usize, mut direction: u8, grid: &[Vec<u8>]) -> (usize, usize) {
+    loop {
+        let back;
+        (x, y, back) = match direction {
+            UP    => (x, y - 1, DOWN),
+            RIGHT => (x + 1, y, LEFT),
+            DOWN  => (x, y + 1, UP),
+            LEFT  => (x - 1, y, RIGHT),
+            _ => unreachable!(),
         };
 
-        let dir1 = (n1x, n1y);
-        let dir2 = (n2x, n2y);
-        let trace1 = grid[n1y][n1x];
-        let trace2 = grid[n2y][n2x];
-
-        if trace1 == '.' {
-            endings.push(dir1);
-        }
-        if trace2 == '.' {
-            endings.push(dir2);
+        if grid[y][x] == DOT {
+            return (x, y);
         }
 
-        if !visited.contains(&dir1) && trace1 != '.' {
-            stack.push(dir1);
-        }
-        if !visited.contains(&dir2) && trace2 != '.' {
-            stack.push(dir2);
-        }
-
-        visited.insert((x, y));
+        direction = grid[y][x] & !back;
     }
-
-    endings
 }
 
-fn fill_dot_group(dots: &Vec<(usize, usize)>, edges: &Vec<(usize, usize)>, grid: &mut Vec<Vec<char>>) {
-    for edge in edges {
-        let endings = edge_endings(*edge, grid);
-        let mut iter = endings.iter();
-        let ending1 = iter.next().unwrap();
-        let ending2 = iter.next().unwrap();
+fn fill_cell(x: usize, y: usize, grid: &mut [Vec<u8>], avoid_loops: bool) -> bool {
+    let mut required = 0u8;
+    let mut blocked = 0u8;
 
-        if !dots.contains(ending1) || !dots.contains(ending2) {
+    let neighbors = [
+        (x                , y.wrapping_sub(1), UP   , DOWN ),
+        (x + 1            , y                , RIGHT, LEFT ),
+        (x                , y + 1            , DOWN , UP   ),
+        (x.wrapping_sub(1), y                , LEFT , RIGHT),
+    ];
+
+    for (nx, ny, direction, opposite) in neighbors {
+        let neighbor = grid
+            .get(ny)
+            .and_then(|row| row.get(nx))
+            .copied()
+            .unwrap_or(BLOCK);
+
+        if neighbor == DOT {
             continue;
         }
 
-        let (e2x, e2y) = *ending2;
-        grid[e2y][e2x] = '#';
+        if neighbor & opposite != 0 {
+            required |= direction;
+        } else {
+            blocked |= direction;
+        }
+    }
 
-        let (e1x, e1y) = *ending1;
-        fill_cell(e1x, e1y, grid);
+    if avoid_loops && required.count_ones() == 1 && blocked.count_ones() == 1 {
+        let end = other_end(x, y, required, grid);
+        for (nx, ny, direction, _) in neighbors {
+            if (nx, ny) == end {
+                blocked |= direction;
+            }
+        }
+    }
 
-        grid[e2y][e2x] = '.';
+    let mask = if blocked.count_ones() == 2 {
+        ALL ^ blocked
+    } else if required.count_ones() == 2 {
+        required
+    } else {
+        return false;
+    };
 
-        fill_grid(grid);
+    grid[y][x] = mask;
 
-        let mut solved = true;
-        for (dx, dy) in dots {
-            if grid[*dy][*dx] == '.' {
-                solved = false;
-                break;
+    true
+}
+
+fn fill_grid(grid: &mut [Vec<u8>], avoid_loops: bool) {
+    loop {
+        let mut changed = false;
+
+        for y in 0..grid.len() {
+            for x in 0..grid[0].len() {
+                if grid[y][x] == DOT {
+                    changed |= fill_cell(x, y, grid, avoid_loops);
+                }
             }
         }
 
-        if solved {
-            return;
+        if !changed {
+            break;
         }
     }
 }
 
-fn calculate_print_time(grid: &Vec<Vec<char>>) -> u64 {
+fn calculate_print_time(grid: &[Vec<u8>]) -> u64 {
     let mut print_time = 0;
 
     for y in 0..grid.len() {
         for x in 0..grid[0].len() {
-            let trace = grid[y][x];
-
-            if trace == '.' || trace == '#' {
-                continue;
-            }
-
-            let base_print_time = match trace {
-                '|' => 2,
-                '-' => 3,
-                'F' => 5,
-                '7' => 7,
-                'L' => 11,
-                'J' => 13,
-                _ => unreachable!()
+            let base_print_time = match grid[y][x] {
+                BLOCK | DOT => continue,
+                VERTICAL => 2,
+                HORIZONTAL => 3,
+                DOWN_RIGHT => 5,
+                DOWN_LEFT => 7,
+                UP_RIGHT => 11,
+                UP_LEFT => 13,
+                _ => unreachable!(),
             };
 
             print_time += base_print_time * (1 + 1000 * x + y) as u64;
@@ -379,52 +140,15 @@ fn calculate_print_time(grid: &Vec<Vec<char>>) -> u64 {
 }
 
 pub fn run(input: &str) -> (u64, u64) {
-    let mut grid: Vec<Vec<char>> = input
+    let mut grid: Vec<Vec<u8>> = input
         .lines()
-        .map(|line| line.chars().collect())
+        .map(|line| line.bytes().map(parse_tile).collect())
         .collect();
 
-    fill_grid(&mut grid);
-
+    fill_grid(&mut grid, false);
     let part1 = calculate_print_time(&grid);
 
-    let mut dotgroups = Vec::new();
-    let mut dots_visited = HashSet::new();
-
-    'outer: loop {
-        dotgroups.clear();
-        dots_visited.clear();
-
-        for y in 0..grid.len() {
-            for x in 0..grid[0].len() {
-                if grid[y][x] != '.' {
-                    continue;
-                }
-
-                let (dots, edges) = find_dot_group(x, y, &mut grid);
-
-                if dots_visited.is_empty() || !dots_visited.contains(dots.first().unwrap()) {
-                    dots_visited.extend(dots.clone());
-                    dotgroups.push((dots, edges));
-                }
-            }
-        }
-
-        for (dots, edges) in &dotgroups {
-            fill_dot_group(&dots, &edges, &mut grid);
-        }
-
-        for y in 0..grid.len() {
-            for x in 0..grid[0].len() {
-                if grid[y][x] == '.' {
-                    continue 'outer;
-                }
-            }
-        }
-
-        break;
-    }
-
+    fill_grid(&mut grid, true);
     let part2 = calculate_print_time(&grid);
 
     (part1, part2)
