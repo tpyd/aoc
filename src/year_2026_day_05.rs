@@ -1,82 +1,94 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
-fn press(num: u32, button_text: &str) -> u32 {
-    let button = &button_text[1..button_text.len()-1];
-    match button {
-        button if button.contains("-") => {
-            let from = &button[..1];
-            let to = &button[button.len()-1..];
-            num.to_string().replace(from, to).parse().unwrap()
-        },
-        button if button.starts_with("*") => {
-            let mul = &button[1..].parse::<u32>().unwrap();
-            match num * mul >= 10_000 {
-                true => return num,
-                false => num * mul,
+enum Button {
+    Append(u32),
+    Multiply(u32),
+    Divide(u32),
+    Replace(u32, u32),
+    Octal,
+    Backspace,
+}
+
+impl Button {
+    fn parse(text: &str) -> Self {
+        let button = &text[1..text.len() - 1];
+        match button {
+            "oct" => Self::Octal,
+            "bksp" => Self::Backspace,
+            _ if let Some((from, to)) = button.split_once("->") => {
+                Self::Replace(from.parse().unwrap(), to.parse().unwrap())
             }
-        },
-        button if button.starts_with("/") => {
-            let div = &button[1..].parse::<u32>().unwrap();
-            num / div
-        },
-        button if button.starts_with("o") => {
-            let oct = format!("{num:o}").parse::<u32>().unwrap();
-            match oct >= 10_000 {
-                true => return num,
-                false => oct
-            }
-        },
-        button if button.starts_with("b") => {
-            num / 10
-        },
-        _ => {
-            let val = button.parse::<u32>().unwrap();
-            if num == 0 {
-                return val;
-            }
-            
-            let new = num * 10 + val;
-            match new >= 10_000 {
-                true => return num,
-                false => new
-            }
+            _ if let Some(mul) = button.strip_prefix('*') => Self::Multiply(mul.parse().unwrap()),
+            _ if let Some(div) = button.strip_prefix('/') => Self::Divide(div.parse().unwrap()),
+            _ => Self::Append(button.parse().unwrap()),
         }
+    }
+
+    fn press(&self, num: u32) -> u32 {
+        let next = match *self {
+            Self::Append(val) => num * 10 + val,
+            Self::Multiply(mul) => num * mul,
+            Self::Divide(div) => num / div,
+            Self::Replace(from, to) => {
+                let mut remaining = num;
+                let mut result = 0;
+                let mut place = 1;
+                loop {
+                    let digit = remaining % 10;
+                    let replacement = if digit == from { to } else { digit };
+                    result += replacement * place;
+                    remaining /= 10;
+                    if remaining == 0 {
+                        break result;
+                    }
+                    place *= 10;
+                }
+            }
+            Self::Octal => {
+                let mut remaining = num;
+                let mut result = 0;
+                let mut place = 1;
+                while remaining > 0 {
+                    result += (remaining % 8) * place;
+                    remaining /= 8;
+                    place *= 10;
+                }
+                result
+            }
+            Self::Backspace => num / 10,
+        };
+
+        if next >= 10_000 { num } else { next }
     }
 }
 
 pub fn run(input: &str) -> (u32, u32) {
-    let buttons = input.trim_end().split(" ").collect::<Vec<&str>>();
+    let buttons = input.split_whitespace().map(Button::parse).collect::<Vec<_>>();
 
-    let mut stack: VecDeque<(u32, Vec<&str>)> = VecDeque::new();
-    stack.push_back((0, Vec::new()));
-    let mut seen_part1 = HashSet::new();
-    let mut seen_part2 = HashSet::new();
+    let mut queue = VecDeque::from([(0, 0)]);
+    let mut part1 = 0;
+    let mut part2 = 0;
+    let mut seen = [false; 10_000];
 
-    while !stack.is_empty() {
-        let (num, sequence) = stack.pop_front().unwrap();
-
+    while let Some((num, depth)) = queue.pop_front() {
+        let next_depth = depth + 1;
         for button in &buttons {
-            let mut new_sequence = sequence.clone();
-            new_sequence.push(button);
+            let new_num = button.press(num);
 
-            let new_num = press(num, button);
-
-            if new_sequence.len() <= 3 {
-                seen_part1.insert(new_num);
-            }
-
-            if seen_part2.contains(&new_num) {
+            let index = new_num as usize;
+            if seen[index] {
                 continue;
             }
+            seen[index] = true;
 
-            seen_part2.insert(new_num);
+            if next_depth <= 3 {
+                part1 += new_num;
+            }
+            part2 += new_num;
 
-            stack.push_back((new_num, new_sequence));
+            queue.push_back((new_num, next_depth));
         }
     }
-
-    let part1 = seen_part1.iter().sum::<u32>();
-    let part2 = seen_part2.iter().sum::<u32>();
 
     (part1, part2)
 }
