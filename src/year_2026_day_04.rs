@@ -1,38 +1,32 @@
-fn find(barcode: &str) -> usize {
-    'size: for instruction_size in 1..barcode.len() {
-        let mut instructions = ['?'].repeat(instruction_size);
+fn shortest_period(barcode: &str) -> usize {
+    'candidate: for period in 1..barcode.len() {
+        let mut instructions = vec![b'?'; period];
 
-        for chunk in barcode.chars().collect::<Vec<char>>().chunks(instruction_size) {
-            for (i, c) in chunk.iter().enumerate() {
-                if instructions[i] != *c && instructions[i] != '?' && *c != '?' {
-                    continue 'size;
-                }
-
-                if *c == '?' {
+        for chunk in barcode.as_bytes().chunks(period) {
+            for (slot, &color) in instructions.iter_mut().zip(chunk) {
+                if color == b'?' {
                     continue;
                 }
 
-                instructions[i] = *c;
+                if *slot == b'?' {
+                    *slot = color;
+                } else if *slot != color {
+                    continue 'candidate;
+                }
             }
         }
 
-        return instruction_size;
+        return period;
     }
 
-    return barcode.len();
+    barcode.len()
 }
 
 pub fn run(input: &str) -> (usize, usize) {
-    let mut part1 = 0;
+    let part1 = input.lines().map(shortest_period).sum();
+    let part2 = shortest_period(&input.lines().collect::<String>());
 
-    for line in input.lines() {
-        part1 += find(line);
-    }
-
-    let part2_input: String = input.lines().collect();
-    let part2 = find(&part2_input);
-
-    (part1, part2) 
+    (part1, part2)
 }
 
 #[cfg(test)]
