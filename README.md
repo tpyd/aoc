@@ -7,6 +7,7 @@
 - Go to `src/lib.rs` and add it as a public module to make it visible to Criterion
 - Copy `benches/year_2015_day_01.rs` into `benches/year_<year>_day_<day>.rs` and replace the year and date values.
 - Go to `Cargo.toml` and add a separate benchmark for the day 
+- Register the day in the `days!` list in `benches/memory.rs`.
 
 ## Solve
 `cargo run <year> <day>`
@@ -19,4 +20,4 @@
 
 ## Benchmark
 `cargo bench --bench year_<year>_day_<day>`
-
+`cargo bench --bench memory -- <year> <day>`

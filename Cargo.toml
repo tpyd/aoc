@@ -127,3 +127,7 @@ harness = false
 [[bench]]
 name = "year_2026"
 harness = false
+
+[[bench]]
+name = "memory"
+harness = false
